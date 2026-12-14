@@ -45,6 +45,14 @@ Começar com dois planos, sem preços publicados: **Agenda** (site público, pai
 
 O administrador usa conta individual com autenticação reforçada. Mudanças de plano, cota, status ou integração devem registrar autor, data, motivo e valores anterior e novo. Se o plano perder WhatsApp, não apagar reservas nem desativar o site: desligar só a automação e explicar o motivo no painel. Se for necessário acesso excepcional de suporte a dados, tratar separadamente com autorização, prazo e auditoria.
 
+## Falta de pagamento: suspender novas reservas, preservar as existentes
+
+- **Em dia:** a loja usa os recursos do plano. **Em atraso:** avisar o dono no painel, mostrar o vencimento, o saldo em aberto e como regularizar. Dar um prazo de carência claro, definido antes de contratar (por exemplo, sete dias corridos no piloto). Não suspender por falha de integração ou pagamento ainda em análise.
+- **Suspensa por inadimplência:** bloquear novos agendamentos pelo site, pelo bot e pela criação manual do painel, com a regra aplicada no servidor. Desativar ofertas do bot ainda não confirmadas. O público vê um aviso neutro de que novas reservas estão indisponíveis e pode ver o contato comercial autorizado; não vê dívida nem motivo de cobrança.
+- **Painel restrito:** manter acesso da própria loja aos agendamentos já registrados e permitir cancelamentos, consultas para atender os clientes e regularização. Não apagar dados, cancelar reservas em massa nem esconder agendamentos. O acabamento do piloto deve separar esses acessos das telas que criam novas reservas.
+- **Reativação:** liberar o plano quando o pagamento for confirmado. Enquanto a cobrança for manual, o administrador registra o recebimento, motivo, data e responsável. Se houver integração depois, usar o estado confirmado do provedor, deduplicar eventos e nunca reativar com base apenas no comprovante enviado. Não reativar ofertas antigas nem repetir mensagens.
+- **Controles:** separar situação financeira, estado operacional da loja e conexão do WhatsApp. A suspensão de uma loja não afeta outras. Testar vencimento, carência, suspensão com reserva futura, pagamento em análise, reativação e tentativa de contornar a regra por outro canal, tudo com dados fictícios.
+
 ## Entrega em etapas e testes
 
 1. **Base:** corrigir comprovante, telefone compartilhado e experiência da agenda no celular. Manter agendamento manual e “Copiar horários”. Testar com dados fictícios.
