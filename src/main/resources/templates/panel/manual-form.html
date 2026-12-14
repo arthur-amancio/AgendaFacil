@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+      <form class="admin-form" th:fragment="booking(formDate, fromDay)" th:action="@{/panel/appointments/manual}" method="post">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+        <input th:if="${fromDay}" type="hidden" name="returnDate" th:value="${formDate}">
+
+        <div class="form-row">
+          <label>
+            Nome do cliente
+            <input name="customerName" th:value="${customerLookup != null ? customerLookup.name : ''}" placeholder="Nome do cliente" autocomplete="name" required>
+          </label>
+
+          <label>
+            Telefone
+            <input name="customerPhone" th:value="${customerLookupPhone}" placeholder="(17) 98888-7777" autocomplete="tel" inputmode="tel" required>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            Serviço
+            <select name="serviceId" required>
+              <option value="">Escolha</option>
+              <option th:each="s : ${activeServices}" th:value="${s.id}" th:text="${s.name}">Serviço</option>
+            </select>
+          </label>
+
+          <label>
+            Profissional
+            <select name="professionalId" required>
+              <option value="">Escolha</option>
+              <option th:each="p : ${activeProfessionals}" th:value="${p.id}" th:text="${p.name}">Profissional</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            Data
+            <input name="date" type="date" th:value="${formDate}" required>
+          </label>
+
+          <label>
+            Horário
+            <input name="time" type="time" step="900" required>
+          </label>
+        </div>
+
+        <label>
+          Observação interna
+          <textarea name="internalNote" maxlength="500" placeholder="Observação opcional para a equipe"></textarea>
+        </label>
+
+        <label class="check-line">
+          <input name="forceBlockedCustomer" type="checkbox" value="true">
+          <span>Reservar mesmo se o cliente estiver bloqueado</span>
+        </label>
+
+        <div class="modal-actions">
+          <button th:unless="${fromDay}" class="btn secondary" type="button" data-modal-close>Cancelar</button>
+          <a th:if="${fromDay}" class="btn secondary" th:href="@{/panel(date=${formDate})}">Cancelar</a>
+          <button class="btn primary" type="submit">Confirmar agendamento</button>
+        </div>
+      </form>
+</body>
+</html>
