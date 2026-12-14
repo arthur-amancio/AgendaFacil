@@ -64,6 +64,28 @@ jobs:
           POSTGRES_CLIENT_BIN: /usr/lib/postgresql/16/bin
         run: ops/recovery/run-recovery-rehearsal.sh dist/agendafacil-pro.jar
 
+      - name: Run mobile pilot smoke
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_tools="$RUNNER_TEMP/agenda-pilot-browser"
+          npm install --prefix "$browser_tools" --no-save --package-lock=false --no-audit --no-fund playwright@1.58.2
+          export PLAYWRIGHT_BROWSERS_PATH="$browser_tools/browsers"
+          node "$browser_tools/node_modules/playwright/cli.js" install --with-deps chromium
+          export NODE_PATH="$browser_tools/node_modules"
+          export SMOKE_ARTIFACT_DIR="$PWD/target/pilot-mobile-artifacts"
+          bash ops/smoke/run-pilot-mobile.sh dist/agendafacil-pro.jar
+
+      - name: Save mobile pilot failure image
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pilot-mobile-failure-${{ github.sha }}
+          path: target/pilot-mobile-artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload distribution artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

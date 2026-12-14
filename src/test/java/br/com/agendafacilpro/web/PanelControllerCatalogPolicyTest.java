@@ -6,6 +6,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -17,6 +20,10 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
@@ -225,6 +232,29 @@ class PanelControllerCatalogPolicyTest {
         assertThat(redirect.getFlashAttributes()).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void manualHttpFormTreatsOmittedOverrideAsFalseButKeepsExplicitOptIn(boolean override) throws Exception {
+        var submission = post("/panel/appointments/manual")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .formField("customerName", "Ana Cliente")
+                .formField("customerPhone", "(17) 98888-7777")
+                .formField("serviceId", "2")
+                .formField("professionalId", "3")
+                .formField("date", "2030-01-07")
+                .formField("time", "09:00")
+                .formField("returnDate", "2030-01-07");
+        if (override) {
+            submission.formField("forceBlockedCustomer", "true");
+        }
+
+        MockMvcBuilders.standaloneSetup(controller).build().perform(submission)
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panel?date=2030-01-07"));
+
+        assertThat(appointments.lastManualRequest.forceBlockedCustomer()).isEqualTo(override);
+    }
+
     private ServiceItem service() {
         ServiceItem service = new ServiceItem();
         service.setId(2L);
@@ -266,6 +296,7 @@ class PanelControllerCatalogPolicyTest {
         private long serviceCount;
         private long professionalCount;
         private boolean conflictOnCreate;
+        private ManualAppointmentRequest lastManualRequest;
 
         FakeAppointmentService() {
             super(null, null, null, null, null, null, null, null, null, null, null);
@@ -287,6 +318,7 @@ class PanelControllerCatalogPolicyTest {
                 AppUser user,
                 ManualAppointmentRequest request
         ) {
+            lastManualRequest = request;
             if (conflictOnCreate) {
                 throw new BookingConflictException(new IllegalStateException("simulated database conflict"));
             }
