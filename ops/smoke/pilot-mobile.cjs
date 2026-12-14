@@ -1,0 +1,215 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+function required(name) {
+    const value = process.env[name];
+    if (!value) throw new Error('Missing ' + name);
+    return value;
+}
+
+const base = new URL(required('SMOKE_BASE_URL'));
+const email = required('SMOKE_USER_EMAIL');
+const password = required('SMOKE_USER_PASSWORD');
+assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
+    && ['http:', 'https:'].includes(base.protocol), 'Smoke must target isolated local demo only');
+assert.equal(email, 'admin@demo.local', 'Use only the seeded demo admin');
+const suffix = String(Date.now()).slice(-7);
+const contact = '1198' + suffix;
+const originalName = 'Teste Inicial ' + suffix;
+const publicName = 'Teste Público ' + suffix;
+const manualName = 'Teste Balcão ' + suffix;
+
+function nextDate(iso, days) {
+    const date = new Date(iso + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+}
+
+async function noOverflow(page, label) {
+    await page.evaluate(() => document.fonts.ready);
+    const measured = await page.evaluate(() => ({
+        width: document.documentElement.clientWidth,
+        scroll: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)
+    }));
+    assert.ok(measured.scroll <= measured.width + 1,
+        label + ': horizontal overflow (' + measured.scroll + 'px vs ' + measured.width + 'px)');
+}
+
+async function clickNav(page, locator, url) {
+    await locator.click();
+    await page.waitForURL(url, { waitUntil: 'domcontentloaded' });
+}
+
+function mobilePage(page, label) {
+    const url = new URL(page.url());
+    assert.equal(url.origin, base.origin, label);
+    assert.ok(!url.searchParams.has('customerName') && !url.searchParams.has('customerPhone')
+        && !decodeURIComponent(url.href).includes(contact)
+        && !decodeURIComponent(url.href).includes(originalName)
+        && !decodeURIComponent(url.href).includes(publicName)
+        && !decodeURIComponent(url.href).includes(manualName), label + ': PII must stay out of the URL');
+}
+
+async function run() {
+    const browser = await chromium.launch();
+    let page;
+    let phase = 'public catalog';
+    try {
+        const context = await browser.newContext({
+            viewport: { width: 390, height: 844 },
+            deviceScaleFactor: 1,
+            isMobile: true,
+            hasTouch: true,
+            serviceWorkers: 'block'
+        });
+        await context.route('**/*', (route) => {
+            if (new URL(route.request().url()).origin === base.origin) return route.continue();
+            return route.abort();
+        });
+        page = await context.newPage();
+        page.setDefaultTimeout(10000);
+        await page.goto(new URL('/agenda/agenda-demo', base).href);
+        await noOverflow(page, phase);
+        // V5 provides exactly one professional for Atendimento Rápido.
+        const service = page.locator('.service-choice').filter({ hasText: 'Atendimento Rápido' });
+        assert.equal(await service.count(), 1, 'Seed must expose the exclusive service');
+        const serviceId = new URL(await service.getAttribute('href'), base).pathname.match(/servicos\/(\d+)/)[1];
+        phase = 'exclusive professional / slots';
+        await clickNav(page, service, /\/horarios(?:\?|$)/);
+        const slotsUrl = new URL(page.url());
+        const professionalId = slotsUrl.pathname.match(/profissionais\/(\d+)/)[1];
+        assert.equal(await page.locator('.professional-choice').count(), 0);
+        const today = await page.locator('#booking-date').inputValue();
+        let chosenDate;
+        let times;
+        // Choose a future day based on the server date, not the runner timezone.
+        for (let offset = 1; offset <= 9; offset++) {
+            chosenDate = nextDate(today, offset);
+            const candidate = new URL(slotsUrl);
+            candidate.searchParams.set('date', chosenDate);
+            await page.goto(candidate.href);
+            times = await page.locator('a.slot.available').evaluateAll((links) => links.map((link) =>
+                new URL(link.href).searchParams.get('time')));
+            if (times.length >= 5) break;
+        }
+        assert.ok(times.length >= 5, 'Seed must offer enough future slots for booking and copy checks');
+        const availableLinks = page.locator('a.slot.available');
+        await noOverflow(page, phase);
+        await clickNav(page, availableLinks.first(), /\/dados\?/);
+        await page.locator('#customer-name').fill(originalName);
+        await page.locator('#customer-phone').fill(contact);
+        await noOverflow(page, 'public data');
+
+        phase = 'review and edit round trip';
+        await clickNav(page, page.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
+        assert.ok((await page.locator('main').innerText()).includes(originalName));
+        await noOverflow(page, phase);
+        await clickNav(page, page.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
+        assert.equal(await page.locator('#customer-name').inputValue(), originalName);
+        assert.equal(await page.locator('#customer-phone').inputValue(), contact);
+        mobilePage(page, phase);
+        await page.locator('#customer-name').fill(publicName);
+        await clickNav(page, page.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
+        assert.ok((await page.locator('main').innerText()).includes(publicName));
+        await clickNav(page, page.getByRole('button', { name: 'Confirmar agendamento' }), /\/sucesso\//);
+        assert.match((await page.locator('.status-label').innerText()).trim(), /^(Pendente|Confirmado)$/);
+        assert.ok((await page.locator('main').innerText()).includes(publicName));
+        mobilePage(page, 'public receipt');
+        await noOverflow(page, 'public receipt');
+
+        phase = 'admin login and selected day';
+        await page.goto(new URL('/login', base).href);
+        await page.locator('[name=email]').fill(email);
+        await page.locator('[name=password]').fill(password);
+        await clickNav(page, page.getByRole('button', { name: 'Entrar', exact: true }), /\/panel(?:\?|$)/);
+        const dayForm = page.locator('.daily-date-form');
+        await dayForm.locator('[name=date]').fill(chosenDate);
+        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?date=/);
+        assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
+        const booking = page.locator('.daily-item').filter({ hasText: publicName });
+        assert.equal(await booking.count(), 1);
+        assert.ok(!(await page.locator('main').innerText()).includes(contact));
+        await noOverflow(page, phase);
+        await clickNav(page, booking, /\/panel\/appointments\/\d+/);
+        assert.match(await page.getByRole('heading', { level: 1 }).innerText(), /Teste Público/);
+        assert.ok(await page.getByText('Telefone de contato').isVisible());
+        await noOverflow(page, 'admin detail');
+        await clickNav(page, page.getByRole('link', { name: 'Voltar para o dia' }), /\/panel\?date=/);
+        assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
+
+        phase = 'manual booking on selected day';
+        await clickNav(page, page.getByRole('link', { name: 'Novo agendamento' }), /\/panel\/appointments\/new/);
+        const form = page.locator('form.admin-form');
+        assert.equal(await form.locator('[name=date]').inputValue(), chosenDate);
+        await noOverflow(page, phase);
+        await form.locator('[name=customerName]').fill(manualName);
+        await form.locator('[name=customerPhone]').fill(contact);
+        await form.locator('[name=serviceId]').selectOption(serviceId);
+        await form.locator('[name=professionalId]').selectOption(professionalId);
+        // Use a separated slot so it cannot overlap the 30-minute public booking.
+        const manualTime = times.at(-1);
+        await form.locator('[name=time]').fill(manualTime.slice(0, 5));
+        await clickNav(page, form.getByRole('button', { name: 'Confirmar agendamento' }), /\/panel\?date=/);
+        assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
+        assert.equal(await page.locator('.daily-item').filter({ hasText: manualName }).count(), 1);
+        assert.equal(await page.locator('.daily-item').filter({ hasText: publicName }).count(), 1,
+            'A shared contact must not rename an earlier booking');
+        mobilePage(page, phase);
+
+        phase = 'copy slot selection';
+        await clickNav(page, page.getByRole('link', { name: 'Copiar horários' }), /\/panel\/copy-slots/);
+        const filter = page.locator('[data-slot-filter-form]');
+        await filter.locator('[name=serviceId]').selectOption(serviceId);
+        await clickNav(page, filter.getByRole('button', { name: 'Consultar horários' }), /\/copy-slots\?.*serviceId=/);
+        const professionalForm = page.locator('[data-slot-professional-form]');
+        await professionalForm.locator('[name=professionalId]').selectOption(professionalId);
+        await clickNav(page, professionalForm.getByRole('button', { name: 'Ver horários disponíveis' }), /[?&]professionalId=/);
+        await noOverflow(page, phase);
+        const choices = page.locator('[data-slot-choice]');
+        assert.ok(await choices.count() >= 3);
+        for (const closedTime of [times[0], manualTime]) {
+            const closedLabel = closedTime.slice(0, 5);
+            assert.equal(await page.locator('label').filter({ has: page.locator('[data-slot-choice]') })
+                .filter({ hasText: closedLabel }).count(), 0, 'Booked time must not be offered: ' + closedLabel);
+        }
+        const preview = page.locator('[data-copy-preview]');
+        await choices.nth(0).check();
+        assert.match(await preview.inputValue(), /Opa!.*Atendimento Rápido/);
+        await choices.nth(1).check();
+        await choices.nth(2).check();
+        assert.match(await page.locator('[data-copy-status]').innerText(), /3 de 3/);
+        if (await choices.count() > 3) assert.equal(await choices.nth(3).isDisabled(), true);
+        const copy = page.locator('[data-copy-button]');
+        assert.equal(await copy.isEnabled(), true);
+        await copy.click();
+        await page.waitForFunction(() =>
+            /Horários copiados|Copie manualmente/.test(document.querySelector('[data-copy-status]').textContent));
+        assert.ok(!(await preview.inputValue()).includes(contact));
+        await filter.locator('[name=date]').fill(nextDate(chosenDate, 1));
+        assert.equal(await preview.inputValue(), '');
+        assert.equal(await copy.isDisabled(), true);
+        assert.equal(await page.locator('[data-slot-choice]:checked').count(), 0);
+        console.log('Pilot mobile smoke passed: public edit/receipt, daily detail, manual booking and copy slots.');
+    } catch (error) {
+        if (page && process.env.SMOKE_ARTIFACT_DIR) {
+            try {
+                await fs.mkdir(process.env.SMOKE_ARTIFACT_DIR, { recursive: true });
+                await page.screenshot({ path: path.join(process.env.SMOKE_ARTIFACT_DIR, 'pilot-mobile-error.png') });
+            } catch (artifactError) {
+                console.error('Could not save screenshot:', artifactError.message);
+            }
+        }
+        throw new Error('Pilot mobile smoke failed at ' + phase + ': ' + error.message);
+    } finally {
+        await browser.close();
+    }
+}
+
+run().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+});
