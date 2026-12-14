@@ -28,7 +28,7 @@ Começar com um fluxo guiado em Java. IA não é necessária para lançar o pilo
 | Cliente fala com o bot enquanto o barbeiro tenta responder | Fila com indicação de quem assumiu e pausa por conversa. Se a barbearia usar o aplicativo no mesmo número, testar a compatibilidade do atendimento manual e o comportamento da integração antes de anunciar essa opção. |
 | Número desconectado, cota atingida ou WhatsApp fora do ar | Deixar site e agenda manual funcionando. Mostrar no painel por que a automação parou e onde o barbeiro pode agir. O link do site continua divulgado separadamente; não depender de enviar um aviso por um canal indisponível. |
 | Mensagens de uma loja aparecem na outra | Associar cada número comercial da API a uma única barbearia, validar a assinatura dos eventos e resolver a barbearia no servidor antes de acessar dados. Isolar sessão, fila e permissões por estabelecimento; não confiar em identificadores enviados pelo cliente. |
-| Gastos ou mensagens que ninguém esperava | Usar a API oficial, começar com conversas iniciadas pelo cliente e sem campanhas. Controlar uso, limite e custos por barbearia. Fora da janela de 24 horas, mensagens proativas precisam de modelo aprovado aplicável; confirmar condições de contato e preço antes de habilitar lembretes. |
+| Gastos ou mensagens que ninguém esperava | Usar a API oficial, começar com conversas iniciadas pelo cliente e sem campanhas. Controlar uso, limite e custos por barbearia. Não assumir que respostas dentro da janela são gratuitas: conferir franquia, tarifas do Brasil, forma de pagamento da conta e eventual taxa do provedor antes do piloto. Fora da janela de 24 horas, mensagens proativas precisam de modelo aprovado aplicável; confirmar condições de contato e preço antes de habilitar lembretes. |
 | Exposição de clientes | Mostrar no painel só o necessário para atendimento, restringir acesso por papel e estabelecimento, evitar telefone e conteúdo de conversa nos logs, definir retenção e proteger credenciais fora do Git. Não importar histórico antigo por padrão. |
 
 ## Administração e planos
@@ -57,4 +57,5 @@ O administrador usa conta individual com autenticação reforçada. Mudanças de
 - [Meta: WhatsApp Business Platform e Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
 - [Meta: Webhooks do WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview/)
 - [Meta: Envio de mensagens](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages/)
+- [WhatsApp: Política de mensagens comerciais](https://business.whatsapp.com/policy)
 - [Meta: Preços e janela de atendimento](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/)
