@@ -137,9 +137,7 @@ public class AppointmentService {
      */
     @Transactional
     public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot) {
-        if (name == null || name.trim().length() < 2) {
-            throw new InvalidRequestException("Informe seu nome para o estabelecimento identificar sua reserva.");
-        }
+        String attendeeName = validatedAttendeeName(name);
         EstablishmentSettings settings = settingsService.forEstablishment(est);
         expire(est.getId(), settings);
         BookingGuardService.Decision decision = guard.check(est, phone, ip, honeypot);
@@ -159,17 +157,17 @@ public class AppointmentService {
         Optional<Customer> existing = customers.findByEstablishmentIdAndPhoneNormalized(est.getId(), decision.normalizedPhone());
         boolean isNew = existing.isEmpty();
         Customer customer = existing.orElseGet(Customer::new);
-        customer.setEstablishment(est);
-        customer.setName(name.trim());
-        customer.setPhoneNormalized(decision.normalizedPhone());
         if (customer.isBlocked() || customer.getNoShowCount() >= settings.getNoShowCountForBlock()) {
             throw new InvalidRequestException("Para marcar um novo horário, fale com o estabelecimento.");
         }
-        customer = customers.save(customer);
+        if (isNew) {
+            customer = saveNewContact(customer, est, decision.normalizedPhone(), attendeeName);
+        }
 
         Appointment appointment = new Appointment();
         appointment.setEstablishment(est);
         appointment.setCustomer(customer);
+        appointment.setAttendeeName(attendeeName);
         appointment.setServiceItem(serviceItem);
         appointment.setProfessional(professional);
         appointment.setStartAt(start);
@@ -187,9 +185,7 @@ public class AppointmentService {
      */
     @Transactional
     public Appointment createManual(Establishment est, AppUser user, ManualAppointmentRequest request) {
-        if (request.customerName() == null || request.customerName().trim().length() < 2) {
-            throw new InvalidRequestException("Informe o nome do cliente.");
-        }
+        String attendeeName = validatedAttendeeName(request.customerName());
         expire(est.getId());
         String normalizedPhone = normalizePhone(request.customerPhone());
         BookingTarget target = bookingTarget(est.getId(), request.serviceId(), request.professionalId());
@@ -201,17 +197,17 @@ public class AppointmentService {
 
         Optional<Customer> existingCustomer = customers.findByEstablishmentIdAndPhoneNormalized(est.getId(), normalizedPhone);
         Customer customer = existingCustomer.orElseGet(Customer::new);
-        customer.setEstablishment(est);
-        customer.setName(request.customerName().trim());
-        customer.setPhoneNormalized(normalizedPhone);
         if (customer.isBlocked() && !request.forceBlockedCustomer()) {
             throw new InvalidRequestException("Cliente bloqueado. Confirme que deseja reservar manualmente mesmo assim.");
         }
-        customer = customers.save(customer);
+        if (existingCustomer.isEmpty()) {
+            customer = saveNewContact(customer, est, normalizedPhone, attendeeName);
+        }
 
         Appointment appointment = new Appointment();
         appointment.setEstablishment(est);
         appointment.setCustomer(customer);
+        appointment.setAttendeeName(attendeeName);
         appointment.setServiceItem(serviceItem);
         appointment.setProfessional(professional);
         appointment.setStartAt(start);
@@ -225,6 +221,21 @@ public class AppointmentService {
 
         audit.record(appointment, user, "MANUAL_CREATE", manualAuditDetails(existingCustomer.isPresent(), customer));
         return appointment;
+    }
+
+    private Customer saveNewContact(Customer customer, Establishment establishment, String phone, String attendeeName) {
+        customer.setEstablishment(establishment);
+        customer.setName(attendeeName);
+        customer.setPhoneNormalized(phone);
+        return customers.save(customer);
+    }
+
+    private String validatedAttendeeName(String rawName) {
+        String name = rawName == null ? "" : rawName.trim();
+        if (name.length() < 2 || name.length() > 120) {
+            throw new InvalidRequestException("Informe o nome de quem será atendido, com 2 a 120 caracteres.");
+        }
+        return name;
     }
 
     @Transactional(readOnly = true)
@@ -256,7 +267,7 @@ public class AppointmentService {
                     "Este pedido expirou sem confirmação.",
                     "Para pedir outro horário, volte à página do estabelecimento.");
         };
-        return new Summary(appointment.getCustomer().getName(), est.getName(), est.getSlug(),
+        return new Summary(appointment.getDisplayAttendeeName(), est.getName(), est.getSlug(),
                 appointment.getServiceItem().getName(), appointment.getProfessional().getName(),
                 appointment.getStartAt(), appointment.getEndAt(), view.statusLabel(status),
                 copy.message(), copy.nextStep(), url);

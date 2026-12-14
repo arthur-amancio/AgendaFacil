@@ -35,7 +35,8 @@ class DailyAgendaServiceTest {
         List<DailyAgendaService.Row> rows = service.day(7L, DATE);
 
         assertThat(rows).extracting(DailyAgendaService.Row::id).containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L);
-        assertThat(rows.toString()).doesNotContain("11912345678", "Observação interna");
+        assertThat(rows.get(0).customerName()).isEqualTo("Pessoa atendida 1");
+        assertThat(rows.toString()).doesNotContain("11912345678", "Observação interna", "Cliente 1");
         verify(appointments).expire(7L);
     }
 
@@ -59,6 +60,7 @@ class DailyAgendaServiceTest {
         Appointment appointment = new Appointment();
         appointment.setId(id);
         appointment.setCustomer(customer);
+        appointment.setAttendeeName("Pessoa atendida " + id);
         appointment.setServiceItem(serviceItem);
         appointment.setProfessional(professional);
         appointment.setStartAt(DATE.atTime(9, 0).plusMinutes(id * 30));

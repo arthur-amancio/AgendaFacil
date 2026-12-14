@@ -38,6 +38,7 @@ import br.com.agendafacilpro.domain.EstablishmentSettings;
 import br.com.agendafacilpro.domain.Professional;
 import br.com.agendafacilpro.domain.ServiceItem;
 import br.com.agendafacilpro.repo.AppointmentRepo;
+import br.com.agendafacilpro.repo.BookingAttemptRepo;
 import br.com.agendafacilpro.repo.EstablishmentBusinessHoursRepo;
 import br.com.agendafacilpro.repo.CustomerRepo;
 import br.com.agendafacilpro.repo.ProfessionalRepo;
@@ -53,7 +54,7 @@ class AppointmentServiceManualTest {
     private final ProfessionalRepo professionals = mock(ProfessionalRepo.class);
     private final TimeBlockRepo blocks = mock(TimeBlockRepo.class);
     private final FakeSettingsService settings = new FakeSettingsService();
-    private final BookingGuardService guard = new BookingGuardService(null, settings);
+    private final BookingGuardService guard = new BookingGuardService(mock(BookingAttemptRepo.class), settings);
     private final FakeAuditService audit = new FakeAuditService();
     private final EstablishmentBusinessHoursRepo hoursRepo = mock(EstablishmentBusinessHoursRepo.class);
     private final BusinessHoursService businessHours = new BusinessHoursService(hoursRepo);
@@ -111,15 +112,48 @@ class AppointmentServiceManualTest {
     }
 
     @Test
-    void manualBookingReusesCustomerByNormalizedPhone() {
+    void manualBookingKeepsDifferentAttendeeForExistingContact() {
         Customer existing = customer(establishment, 0, false);
         when(customers.findByEstablishmentIdAndPhoneNormalized(1L, "17988887777")).thenReturn(Optional.of(existing));
 
         Appointment appointment = service.createManual(establishment, user, request("Ana Atualizada", "+55 (17) 98888-7777"));
 
         assertThat(appointment.getCustomer()).isSameAs(existing);
-        assertThat(existing.getName()).isEqualTo("Ana Atualizada");
+        assertThat(existing.getName()).isEqualTo("Ana Cliente");
+        assertThat(appointment.getAttendeeName()).isEqualTo("Ana Atualizada");
+        verify(customers, never()).save(any(Customer.class));
         assertThat(audit.lastDetails).contains("Cliente reutilizado");
+    }
+
+    @Test
+    void publicAndManualBookingsShareContactWithoutRenamingEitherAttendee() {
+        when(customers.findByEstablishmentIdAndPhoneNormalized(1L, "17988887777"))
+                .thenReturn(Optional.empty());
+        Appointment first = service.createManual(establishment, user, request("Ana Cliente", "(17) 98888-7777"));
+        when(customers.findByEstablishmentIdAndPhoneNormalized(1L, "17988887777"))
+                .thenReturn(Optional.of(first.getCustomer()));
+
+        Appointment second = service.create(establishment, 2L, 3L, first.getStartAt().toLocalDate(),
+                LocalTime.of(11, 0), "Bruno Cliente", "+55 (17) 98888-7777", "192.0.2.1", "");
+        when(appointments.findByEstablishmentIdAndPublicToken(1L, first.getPublicToken())).thenReturn(Optional.of(first));
+        when(appointments.findByEstablishmentIdAndPublicToken(1L, second.getPublicToken())).thenReturn(Optional.of(second));
+
+        assertThat(second.getCustomer()).isSameAs(first.getCustomer());
+        assertThat(first.getCustomer().getName()).isEqualTo("Ana Cliente");
+        assertThat(service.summary(establishment, first.getPublicToken()).customer()).isEqualTo("Ana Cliente");
+        assertThat(service.summary(establishment, second.getPublicToken()).customer()).isEqualTo("Bruno Cliente");
+        verify(customers).save(any(Customer.class));
+    }
+
+    @Test
+    void legacyReceiptDoesNotUseContactNameAsAttendee() {
+        Appointment appointment = service.createManual(establishment, user, request("Ana Cliente", "(17) 98888-7777"));
+        appointment.setAttendeeName(null);
+        when(appointments.findByEstablishmentIdAndPublicToken(1L, appointment.getPublicToken()))
+                .thenReturn(Optional.of(appointment));
+
+        assertThat(service.summary(establishment, appointment.getPublicToken()).customer())
+                .isEqualTo("Nome do atendido não registrado");
     }
 
     @Test
@@ -242,6 +276,7 @@ class AppointmentServiceManualTest {
         appointment.setStartAt(LocalDateTime.of(2030, 1, 2, 10, 0));
         appointment.setEndAt(LocalDateTime.of(2030, 1, 2, 11, 0));
         appointment.setStatus(status);
+        appointment.setAttendeeName("Ana Cliente");
         String token = "public-token-123456789012";
         appointment.setPublicToken(token);
         when(appointments.findByEstablishmentIdAndPublicToken(1L, token)).thenReturn(Optional.of(appointment));
