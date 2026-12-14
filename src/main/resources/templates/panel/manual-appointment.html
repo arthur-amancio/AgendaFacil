@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Novo agendamento · AgendaFácil Pro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body class="admin-page">
+  <aside th:replace="~{panel/fragments :: sidebar(${activePage})}"></aside>
+  <main class="admin-main">
+    <header class="admin-header page-header">
+      <div>
+        <h1 class="page-title">Novo agendamento</h1>
+        <p class="page-subtitle">Reserve pelo telefone ou balcão. O horário é validado antes de confirmar.</p>
+      </div>
+      <a class="btn secondary" th:href="@{/panel(date=${selectedDate})}">Voltar para o dia</a>
+    </header>
+    <div th:replace="~{panel/fragments :: flash}"></div>
+    <section class="admin-card">
+      <div th:replace="~{panel/manual-form :: booking(${selectedDate}, true)}"></div>
+    </section>
+  </main>
+</body>
+</html>
