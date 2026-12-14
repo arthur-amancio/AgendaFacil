@@ -38,7 +38,26 @@ A [proposta de WhatsApp e gestão de planos](WHATSAPP-E-PLANOS.md) é uma etapa 
 
 Usar dados fictícios no ensaio. Reaproveitar Java/Spring Boot, Thymeleaf e PostgreSQL. Testar com o barbeiro antes de adicionar funcionalidades maiores.
 
-## Referências
+## Referências para desenhar a agenda
+
+| Referência | O que aproveitar | O que evitar no primeiro piloto |
+| --- | --- | --- |
+| [Fresha: visualizações](https://www.fresha.com/help-center/knowledge-base/calendar/102254-how-you-see-your-calendar) e [detalhe de atendimento](https://www.fresha.com/help-center/knowledge-base/calendar/102285-update-appointments) | Agenda por dia, toque no compromisso para abrir detalhes e acesso rápido ao restante da semana. | Painel cheio de métricas ou informações de cliente na tela inicial. |
+| [FullCalendar no GitHub](https://github.com/fullcalendar/fullcalendar), [lista](https://fullcalendar.io/docs/list-view) e [grade de horários](https://fullcalendar.io/docs/timegrid-view) | Comparar lista diária vertical com grade semanal quando surgir essa necessidade. A lista pode continuar sendo a tela padrão no celular. | Não instalar por aparência. A [linha do tempo por recurso](https://fullcalendar.io/docs/timeline-view) é Premium; conferir licença e custo antes de prometer visão por cadeira. |
+| [TOAST UI Calendar no GitHub](https://github.com/nhn/tui.calendar) | Alternativa em JavaScript para avaliar visualizações de dia, semana e mês. O repositório indica licença MIT. | Não adotar antes de comparar teclado, toque, suporte da versão e tamanho no celular. Não incluir atalhos que dependam de arrastar. |
+| [Easy!Appointments: disponibilidade](https://github.com/alextselegidis/easyappointments/blob/main/application/libraries/Availability.php) e [Square: agendamento manual](https://squareup.com/help/us/en/article/5349-schedule-and-accept-appointments) | Referência para validar duração completa, bloqueios e agendamentos feitos pela equipe. | Não copiar PHP nem circular horários inventados pelo calendário visual. A disponibilidade sai do backend do AgendaFácil. |
+
+### O que prototipar com a base atual
+
+- **Cabeçalho pequeno:** data, botões anterior/próximo e Hoje. O mês só abre para escolher outro dia; semana fica fora da tela inicial.
+- **Lista do dia:** horário em destaque, nome, serviço e status escrito. Um toque abre detalhes, sem expor telefone na lista. Próximo atendimento e pausas são fáceis de distinguir. Ao voltar ou salvar, manter o dia escolhido.
+- **Atalhos:** novo agendamento, bloquear horário e copiar opções. Não exigir arrastar para remarcar; abrir o formulário e confirmar. Não mostrar um intervalo como “livre para corte” antes de verificar duração do serviço, expediente e bloqueios.
+- **Acessibilidade:** testar no celular, com teclado e leitor de tela. Usar foco visível, texto junto de qualquer cor, controles com área confortável de toque e sem rolagem horizontal na lista diária. [WCAG 2.2: tamanho mínimo de alvo](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
+- **Teste prático:** com sete ou mais marcações e dias vazios/lotados, verificar se a pessoa encontra sem ajuda o próximo cliente, volta à mesma data e lança um horário sem conflito. Comparar biblioteca apenas se uma grade com vários barbeiros resolver uma dificuldade observada.
+
+A primeira implementação reaproveita os templates Thymeleaf, o CSS e a lógica Java da agenda; nenhuma biblioteca nova foi escolhida ou testada no projeto nesta pesquisa.
+
+## Outras referências
 
 - [Fresha: visualizações da agenda](https://www.fresha.com/help-center/knowledge-base/calendar/102254-how-you-see-your-calendar)
 - [Square: agendamento manual](https://squareup.com/help/us/en/article/5349-schedule-and-accept-appointments)

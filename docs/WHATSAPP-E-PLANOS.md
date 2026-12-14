@@ -38,6 +38,12 @@ Depois de o agendamento estar **confirmado**, oferecer **Pagar agora por Pix** o
 
 Começar com um fluxo guiado em Java. IA não é necessária para lançar o piloto. Se vier depois, pode ajudar a interpretar a frase; nunca decide disponibilidade ou grava um horário sem validação e confirmação explícita.
 
+### Exemplo de conversa
+
+- **Saudação sem pedido:** “Opa! Aqui é o atendimento da barbearia 💈 Quer marcar um horário ou falar com alguém da equipe? 1. Ver horários e marcar. 2. Falar com a barbearia.” Aceitar botão ou número. Se a abertura já for “Tem corte amanhã?”, ir direto às opções depois de confirmar serviço, data e profissional quando necessário.
+- **Opção 1:** mostrar até três horários, perguntar quem vai cortar e mostrar resumo com **Confirmar** ou **Trocar horário**. Se estiver pendente, dizer que aguarda aprovação; se confirmado, informar a data e o horário. Se a vaga não estiver mais livre, mostrar outras sem pedir o nome novamente.
+- **Opção 2:** “Beleza! Vou deixar sua mensagem pra equipe. Pode escrever aqui o que você precisa, que a gente responde assim que puder.” Abrir a fila no painel como **Aguardando atendimento**, sem prometer um horário de resposta. Quando alguém assumir, manter o bot pausado até encerramento ou retomada explícita.
+
 ## Pontos críticos e soluções
 
 | Risco | Como resolver |
