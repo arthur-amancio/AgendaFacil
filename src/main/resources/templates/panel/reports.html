@@ -45,7 +45,7 @@
           <tr>
             <th>Data</th>
             <th>Horário</th>
-            <th>Cliente</th>
+            <th>Pessoa atendida</th>
             <th>Serviço</th>
             <th>Profissional</th>
             <th>Status</th>
@@ -60,7 +60,7 @@
               <span>às</span>
               <strong th:text="${#temporals.format(appt.endAt, 'HH:mm')}">10:00</strong>
             </td>
-            <td th:text="${appt.customer.name}">Cliente</td>
+            <td th:text="${appt.displayAttendeeName}">Pessoa atendida</td>
             <td th:text="${appt.serviceItem.name}">Serviço</td>
             <td th:text="${appt.professional.name}">Profissional</td>
             <td><span th:class="${@view.badgeClass(appt.status)}" th:text="${@view.statusLabel(appt.status)}">Status</span></td>
