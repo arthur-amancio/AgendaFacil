@@ -8,13 +8,14 @@
 
         <div class="form-row">
           <label>
-            Nome do cliente
-            <input name="customerName" th:value="${customerLookup != null ? customerLookup.name : ''}" placeholder="Nome do cliente" autocomplete="name" required>
+            Quem será atendido?
+            <input name="customerName" placeholder="Nome da pessoa atendida" maxlength="120" required>
           </label>
 
           <label>
-            Telefone
+            Telefone de contato
             <input name="customerPhone" th:value="${customerLookupPhone}" placeholder="(17) 98888-7777" autocomplete="tel" inputmode="tel" required>
+            <small th:if="${customerLookup != null}" th:text="|Contato cadastrado: ${customerLookup.name}|"></small>
           </label>
         </div>
 
