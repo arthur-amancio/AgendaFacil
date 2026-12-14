@@ -31,7 +31,7 @@
 - `CONFIRMED`
 - `PENDING_APPROVAL`
 
-Uma pendência deixa de bloquear após expirar. O sistema expira pendências cujo `startAt` já passou.
+Uma pendência deixa de bloquear quando muda para `EXPIRED`. Ao verificar a disponibilidade ou antes de criar uma reserva, o serviço expira pendências cujo início já passou ou cuja criação é anterior ao prazo configurado em `pendingExpirationMinutes`. A restrição do banco não muda o status sozinha.
 
 ## Status que liberam horário
 
@@ -68,12 +68,12 @@ experiencia, mas a constraint e a garantia final contra requisicoes concorrentes
 
 - Marcar falta muda o agendamento de `CONFIRMED` para `NO_SHOW`.
 - Marcar falta incrementa `Customer.noShowCount`.
-- Cliente com 2 ou mais faltas pode solicitar agenda online, mas a nova reserva fica `PENDING_APPROVAL`.
-- A base atual não bloqueia automaticamente ao chegar em 3 faltas; o bloqueio depende do campo `Customer.blocked`.
+- Ao atingir `noShowCountForManualApproval`, a nova reserva pública fica `PENDING_APPROVAL`, desde que o cliente ainda possa reservar online.
+- Ao atingir `noShowCountForBlock`, o cliente não reserva online, mesmo que `Customer.blocked` seja falso.
 
 ## Cliente bloqueado
 
-- Cliente com `blocked = true` não consegue criar agendamento online.
+- Cliente com `blocked = true` ou com faltas no limite configurado não consegue criar agendamento online.
 - A validação ocorre após localizar o cliente por `establishmentId + phoneNormalized`.
 - A mensagem orienta o cliente a falar com o estabelecimento pelo WhatsApp.
 
@@ -81,8 +81,11 @@ experiencia, mas a constraint e a garantia final contra requisicoes concorrentes
 
 Reservas entram como `PENDING_APPROVAL` quando:
 
-- o cliente é novo naquele estabelecimento; ou
-- o cliente já tem 2 ou mais faltas.
+- o cliente é novo e `newClientRequiresApproval` está ligado;
+- o cliente continua apto a reservar, mas atingiu `noShowCountForManualApproval`; ou
+- a duração do serviço ultrapassa `longServiceManualApprovalMinutes`.
+
+Fora dessas condições, a reserva pública válida é confirmada.
 
 Reservas pendentes bloqueiam horário enquanto válidas. O estabelecimento pode aprovar, recusar ou cancelar.
 
@@ -105,7 +108,7 @@ Reservas pendentes bloqueiam horário enquanto válidas. O estabelecimento pode 
 - Agendamento manual sempre entra como `CONFIRMED`.
 - Agendamento manual usa a mesma regra de conflito do agendamento público.
 - Cliente bloqueado exige confirmação explícita do dono para criar manualmente.
-- Cliente com 2 ou mais faltas deve ser apresentado com aviso humano ao dono.
+- O painel pode apresentar o histórico de faltas ao localizar o cliente.
 - Criação manual não deve duplicar cliente com mesmo telefone no mesmo estabelecimento.
 - Observação interna não aparece para o cliente final.
 
@@ -119,6 +122,7 @@ O sistema registra auditoria para:
 - cancelamento;
 - falta;
 - conclusão.
+
 ## Configuracoes por estabelecimento
 
 Cada estabelecimento possui regras proprias em `establishment_settings`.
@@ -148,7 +152,7 @@ As configuracoes nunca mudam a identidade do cliente: telefone normalizado + est
 ## Slot válido no POST
 
 - A tela de horários é apenas uma conveniência; o POST nunca é confiado sozinho.
-- O horário enviado precisa estar na grade de 30 minutos, dentro do expediente configurado no MVP, entre 08:00 e 18:00.
+- O horário enviado precisa estar na grade de 30 minutos, ancorada na abertura e dentro do expediente configurado para o dia.
 - O fim calculado usa `inicio + durationMinutes` do serviço.
 - O slot é recusado se estiver no passado, fora da grade, bloqueado por `TimeBlock`, em conflito com agendamento bloqueante ou se o serviço não couber antes do fim do expediente.
 - Mensagem padrão para horário manipulado ou indisponível: "Esse horário não está disponível para este serviço."
@@ -162,7 +166,7 @@ As configuracoes nunca mudam a identidade do cliente: telefone normalizado + est
 - O serviço pode terminar exatamente no fechamento, mas nunca ultrapassá-lo.
 - Configuração ausente falha de forma fechada e não usa expediente padrão em runtime.
 - Almoço, pausas, feriados, férias e outras exceções continuam em `TimeBlock`.
-- O timezone explícito do MVP é `America/Sao_Paulo`.
+- O fuso vem de `APP_TIME_ZONE`, obrigatório em produção. Em `dev`, o padrão é `America/Sao_Paulo`.
 
 ## Confirmação antes de salvar
 
