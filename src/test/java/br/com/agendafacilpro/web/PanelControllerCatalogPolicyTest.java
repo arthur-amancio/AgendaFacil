@@ -177,6 +177,7 @@ class PanelControllerCatalogPolicyTest {
         String route = controller.manual(
                 request,
                 new BeanPropertyBindingResult(request, "manualAppointmentRequest"),
+                null,
                 redirect
         );
 
