@@ -12,6 +12,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.util.UriComponentsBuilder;
 import java.time.*;
 import java.util.List;
 
@@ -55,9 +56,18 @@ public class PublicBookingController {
     @GetMapping("/agenda/{slug}/servicos/{serviceId}/profissionais")
     String professionals(@PathVariable String slug, @PathVariable Long serviceId, Model model) {
         Establishment e = catalog.establishment(slug);
+        List<Professional> eligible = catalog.professionalsForService(e.getId(), serviceId);
+        if (eligible.size() == 1) {
+            String slotsPath = UriComponentsBuilder
+                    .fromPath("/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios")
+                    .encode()
+                    .buildAndExpand(e.getSlug(), serviceId, eligible.get(0).getId())
+                    .toUriString();
+            return "redirect:" + slotsPath;
+        }
         model.addAttribute("establishment", e);
         model.addAttribute("service", catalog.service(serviceId, e.getId()));
-        model.addAttribute("professionals", catalog.professionalsForService(e.getId(), serviceId));
+        model.addAttribute("professionals", eligible);
         model.addAttribute("settings", settings.forEstablishment(e));
         addFlow(model, 2);
         return "public/professionals";
@@ -71,6 +81,7 @@ public class PublicBookingController {
         model.addAttribute("establishment", e);
         model.addAttribute("service", catalog.service(serviceId, e.getId()));
         model.addAttribute("professional", catalog.professionalForService(professionalId, serviceId, e.getId()));
+        model.addAttribute("canChooseDifferentProfessional", catalog.professionalsForService(e.getId(), serviceId).size() > 1);
         model.addAttribute("selectedDate", selected);
         model.addAttribute("slots", slots);
         model.addAttribute("closedDay", slots.isEmpty());
