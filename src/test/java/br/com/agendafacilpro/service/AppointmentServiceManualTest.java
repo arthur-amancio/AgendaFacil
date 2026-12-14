@@ -22,6 +22,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -221,23 +223,53 @@ class AppointmentServiceManualTest {
         order.verify(appointments).existsBlockingOverlap(eq(1L), eq(3L), any(LocalDateTime.class), any(LocalDateTime.class), any(), any());
     }
 
-    @Test
-    void summaryUsesPublicTokenInsteadOfSequentialId() {
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            PENDING_APPROVAL | Pendente   | aguarda confirmação  | acompanhar a resposta
+            CONFIRMED        | Confirmado | horário foi confirmado | Compareça
+            COMPLETED        | Concluído  | atendimento foi concluído | marcar outro atendimento
+            NO_SHOW          | Faltou     | registrada uma falta | Se houver um engano
+            CANCELLED        | Cancelado  | agendamento foi cancelado | escolha outro horário
+            EXPIRED          | Expirado   | expirou sem confirmação | pedir outro horário
+            """)
+    void summaryMatchesStatusAndUsesTenantScopedPublicToken(
+            AppointmentStatus status, String label, String message, String nextStep) {
         Appointment appointment = new Appointment();
         appointment.setEstablishment(establishment);
         appointment.setCustomer(customer(establishment, 0, false));
         appointment.setServiceItem(serviceItem);
         appointment.setProfessional(professional);
-        appointment.setStartAt(LocalDateTime.now().plusDays(1));
-        appointment.setEndAt(LocalDateTime.now().plusDays(1).plusHours(1));
-        appointment.setStatus(AppointmentStatus.CONFIRMED);
-        appointment.setPublicToken("public-token-123456789012");
-        when(appointments.findByEstablishmentIdAndPublicToken(1L, "public-token-123456789012")).thenReturn(Optional.of(appointment));
+        appointment.setStartAt(LocalDateTime.of(2030, 1, 2, 10, 0));
+        appointment.setEndAt(LocalDateTime.of(2030, 1, 2, 11, 0));
+        appointment.setStatus(status);
+        String token = "public-token-123456789012";
+        appointment.setPublicToken(token);
+        when(appointments.findByEstablishmentIdAndPublicToken(1L, token)).thenReturn(Optional.of(appointment));
 
-        AppointmentService.Summary summary = service.summary(establishment, "public-token-123456789012");
+        AppointmentService.Summary summary = service.summary(establishment, token);
 
         assertThat(summary.customer()).isEqualTo("Ana Cliente");
+        assertThat(summary.status()).isEqualTo(label);
+        assertThat(summary.statusMessage()).contains(message);
+        assertThat(summary.nextStep()).contains(nextStep);
+        if (status != AppointmentStatus.PENDING_APPROVAL) {
+            assertThat(summary.statusMessage()).doesNotContain("aguarda confirmação");
+            assertThat(summary.nextStep()).doesNotContain("vai revisar");
+        }
+        assertThat(summary.toString()).doesNotContain("17988887777");
+        verify(appointments).findByEstablishmentIdAndPublicToken(1L, token);
         verify(appointments, never()).findByIdAndEstablishmentId(any(), any());
+    }
+
+    @Test
+    void summaryRejectsTokenNotFoundInRequestedEstablishment() {
+        String token = "public-token-123456789012";
+        when(appointments.findByEstablishmentIdAndPublicToken(1L, token)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.summary(establishment, token))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Agendamento não encontrado.");
+        verify(appointments).findByEstablishmentIdAndPublicToken(1L, token);
     }
 
     @Test
