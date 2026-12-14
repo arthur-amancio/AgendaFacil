@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalhes do agendamento · AgendaFácil Pro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body class="admin-page">
+  <aside th:replace="~{panel/fragments :: sidebar(${activePage})}"></aside>
+  <main class="admin-main">
+    <header class="admin-header page-header">
+      <div>
+        <span class="eyebrow">Detalhes do agendamento</span>
+        <h1 class="page-title" th:text="${detail.row.customerName}">Cliente</h1>
+      </div>
+      <a class="btn secondary" th:href="@{/panel(date=${backDate})}">Voltar para o dia</a>
+    </header>
+    <section class="admin-card">
+      <div class="section-title">
+        <h2>Atendimento</h2>
+        <span th:class="${@view.badgeClass(detail.row.status)}" th:text="${@view.statusLabel(detail.row.status)}">Status</span>
+      </div>
+      <dl class="booking-summary">
+        <div class="summary-item"><dt>Serviço</dt><dd th:text="${detail.row.serviceName}">Serviço</dd></div>
+        <div class="summary-item"><dt>Profissional</dt><dd th:text="${detail.row.professionalName}">Profissional</dd></div>
+        <div class="summary-item">
+          <dt>Data</dt>
+          <dd th:text="${#temporals.format(detail.row.startAt, 'dd/MM/yyyy')}">24/06/2026</dd>
+        </div>
+        <div class="summary-item">
+          <dt>Horário</dt>
+          <dd th:text="|${#temporals.format(detail.row.startAt, 'HH:mm')} às ${#temporals.format(detail.row.endAt, 'HH:mm')}|">09:00 às 10:00</dd>
+        </div>
+        <div class="summary-item" th:if="${detail.phone != null}">
+          <dt>Telefone</dt><dd th:text="${@view.phone(detail.phone)}">(17) 98888-7777</dd>
+        </div>
+        <div class="summary-item" th:if="${detail.internalNote != null and not #strings.isEmpty(detail.internalNote)}">
+          <dt>Observação interna</dt><dd th:text="${detail.internalNote}">Observação</dd>
+        </div>
+      </dl>
+      <div class="header-actions">
+        <a class="btn primary" th:if="${detail.whatsappUrl != null}" th:href="${detail.whatsappUrl}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+        <a class="btn secondary" th:href="@{/panel/appointments(startDate=${backDate},endDate=${backDate})}">Gerenciar agendamentos do dia</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

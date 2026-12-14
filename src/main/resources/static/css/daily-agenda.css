@@ -1,0 +1,61 @@
+.daily-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.daily-navigation .btn, .daily-date-form .btn {
+  min-height: 44px;
+}
+
+.daily-date-form {
+  margin-block: 1rem;
+}
+
+.daily-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: .5rem;
+}
+
+.daily-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .75rem;
+  align-items: center;
+  min-height: 48px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.daily-item:focus-visible, .daily-item:hover {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.daily-item time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.daily-who strong, .daily-who small {
+  display: block;
+}
+
+@media (max-width: 420px) {
+  .daily-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .daily-item .badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
