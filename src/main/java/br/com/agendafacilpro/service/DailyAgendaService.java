@@ -46,7 +46,7 @@ public class DailyAgendaService {
     }
 
     private static Row row(Appointment a) {
-        return new Row(a.getId(), a.getCustomer().getName(), a.getServiceItem().getName(),
+        return new Row(a.getId(), a.getDisplayAttendeeName(), a.getServiceItem().getName(),
                 a.getProfessional().getName(), a.getStartAt(), a.getEndAt(), a.getStatus());
     }
 }
