@@ -41,6 +41,7 @@ import br.com.agendafacilpro.service.CatalogService;
 import br.com.agendafacilpro.service.DailyAgendaService;
 import br.com.agendafacilpro.service.DashboardService;
 import br.com.agendafacilpro.service.EstablishmentSettingsService;
+import br.com.agendafacilpro.service.ManualAppointmentRequest;
 import br.com.agendafacilpro.ui.AppointmentViewUtil;
 
 class PresentationTemplatesTest {
@@ -239,6 +240,18 @@ class PresentationTemplatesTest {
         assertThat(render("panel/appointment-detail")).contains("/panel?date=" + DATE,
                 "https://wa.me/5511912345678");
         assertThat(render("panel/manual-appointment")).contains("name=\"returnDate\"", "value=\"" + DATE + "\"");
+    }
+
+    @Test
+    void manualConflictFormKeepsSubmittedDataAndAcceptsMinuteAnchoredTimes() throws Exception {
+        model.addAttribute("manualRequest", new ManualAppointmentRequest(
+                "Ana Cliente", "17988887777", 2L, 3L, DATE.plusDays(1), LocalTime.of(9, 5), "Uma nota", true));
+
+        assertThat(render("panel/manual-appointment"))
+                .contains("name=\"customerName\" value=\"Ana Cliente\"", "name=\"customerPhone\" value=\"17988887777\"",
+                        "name=\"date\" type=\"date\" value=\"" + DATE.plusDays(1) + "\"",
+                        "name=\"time\" type=\"time\" step=\"60\" value=\"09:05\"", "Uma nota",
+                        "value=\"2\" selected=", "value=\"3\" selected=", "checked=");
     }
 
     @Test

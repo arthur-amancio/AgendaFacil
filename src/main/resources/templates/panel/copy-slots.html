@@ -22,11 +22,12 @@
     </header>
 
     <div th:replace="~{panel/fragments :: flash}"></div>
+    <p data-slot-query-status role="status"></p>
 
     <section class="admin-card" aria-labelledby="choose-service">
       <h2 id="choose-service">Data e serviço</h2>
       <p th:if="${#lists.isEmpty(services)}">Cadastre um serviço ativo para consultar horários.</p>
-      <form class="admin-form" th:unless="${#lists.isEmpty(services)}" th:action="@{/panel/copy-slots}" method="get">
+      <form class="admin-form" data-slot-filter-form th:unless="${#lists.isEmpty(services)}" th:action="@{/panel/copy-slots}" method="get">
         <label>Data
           <input type="date" name="date" required th:value="${selectedDate}" th:min="${today}">
         </label>
@@ -43,8 +44,9 @@
 
     <section class="admin-card" th:if="${service != null}" aria-labelledby="choose-professional">
       <h2 id="choose-professional">Profissional</h2>
+      <p th:text="|Consulta de ${service.name} em ${#temporals.format(selectedDate, 'dd/MM/yyyy')}.|">Serviço e data consultados</p>
       <p th:if="${#lists.isEmpty(professionals)}">Não há profissional ativo para este serviço.</p>
-      <form class="admin-form" th:unless="${#lists.isEmpty(professionals)}" th:action="@{/panel/copy-slots}" method="get">
+      <form class="admin-form" data-slot-professional-form th:unless="${#lists.isEmpty(professionals)}" th:action="@{/panel/copy-slots}" method="get">
         <input type="hidden" name="date" th:value="${selectedDate}">
         <input type="hidden" name="serviceId" th:value="${selectedServiceId}">
         <label>Quem realizará o serviço?
@@ -61,10 +63,11 @@
 
     <section class="admin-card" th:if="${professional != null}" aria-labelledby="slot-options">
       <h2 id="slot-options" th:text="|Horários disponíveis · ${#temporals.format(selectedDate, 'dd/MM/yyyy')}|">Horários disponíveis</h2>
+      <p th:text="|${service.name} com ${professional.name}|">Serviço e profissional selecionados</p>
       <p th:if="${#lists.isEmpty(slots)}" role="status">Não há horários disponíveis para essa data, serviço e profissional.</p>
 
       <div th:unless="${#lists.isEmpty(slots)}" data-copy-slots
-           th:attr="data-booking-date=${messageDate}, data-service=${service.name}">
+           th:attr="data-booking-date=${messageDate}, data-service=${service.name}, data-professional-id=${professional.id}">
         <fieldset>
           <legend>Marque de uma a três opções</legend>
           <div class="chip-list">

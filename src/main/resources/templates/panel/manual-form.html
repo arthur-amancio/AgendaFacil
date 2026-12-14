@@ -9,12 +9,12 @@
         <div class="form-row">
           <label>
             Nome do cliente
-            <input name="customerName" th:value="${customerLookup != null ? customerLookup.name : ''}" placeholder="Nome do cliente" autocomplete="name" required>
+            <input name="customerName" th:value="${manualRequest != null ? manualRequest.customerName : (customerLookup != null ? customerLookup.name : '')}" placeholder="Nome do cliente" autocomplete="name" required>
           </label>
 
           <label>
             Telefone
-            <input name="customerPhone" th:value="${customerLookupPhone}" placeholder="(17) 98888-7777" autocomplete="tel" inputmode="tel" required>
+            <input name="customerPhone" th:value="${manualRequest != null ? manualRequest.customerPhone : customerLookupPhone}" placeholder="(17) 98888-7777" autocomplete="tel" inputmode="tel" required>
           </label>
         </div>
 
@@ -23,7 +23,7 @@
             Serviço
             <select name="serviceId" required>
               <option value="">Escolha</option>
-              <option th:each="s : ${activeServices}" th:value="${s.id}" th:text="${s.name}">Serviço</option>
+              <option th:each="s : ${activeServices}" th:value="${s.id}" th:selected="${manualRequest != null and manualRequest.serviceId == s.id}" th:text="${s.name}">Serviço</option>
             </select>
           </label>
 
@@ -31,7 +31,7 @@
             Profissional
             <select name="professionalId" required>
               <option value="">Escolha</option>
-              <option th:each="p : ${activeProfessionals}" th:value="${p.id}" th:text="${p.name}">Profissional</option>
+              <option th:each="p : ${activeProfessionals}" th:value="${p.id}" th:selected="${manualRequest != null and manualRequest.professionalId == p.id}" th:text="${p.name}">Profissional</option>
             </select>
           </label>
         </div>
@@ -39,22 +39,22 @@
         <div class="form-row">
           <label>
             Data
-            <input name="date" type="date" th:value="${formDate}" required>
+            <input name="date" type="date" th:value="${manualRequest != null and manualRequest.date != null ? manualRequest.date : formDate}" required>
           </label>
 
           <label>
             Horário
-            <input name="time" type="time" step="900" required>
+            <input name="time" type="time" step="60" th:value="${manualRequest != null and manualRequest.time != null ? #temporals.format(manualRequest.time, 'HH:mm') : null}" required>
           </label>
         </div>
 
         <label>
           Observação interna
-          <textarea name="internalNote" maxlength="500" placeholder="Observação opcional para a equipe"></textarea>
+          <textarea name="internalNote" maxlength="500" th:text="${manualRequest != null ? manualRequest.internalNote : ''}" placeholder="Observação opcional para a equipe"></textarea>
         </label>
 
         <label class="check-line">
-          <input name="forceBlockedCustomer" type="checkbox" value="true">
+          <input name="forceBlockedCustomer" type="checkbox" value="true" th:checked="${manualRequest != null and manualRequest.forceBlockedCustomer}">
           <span>Reservar mesmo se o cliente estiver bloqueado</span>
         </label>
 

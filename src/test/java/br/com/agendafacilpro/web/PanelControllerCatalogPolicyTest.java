@@ -17,6 +17,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ui.ExtendedModelMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
@@ -178,6 +179,7 @@ class PanelControllerCatalogPolicyTest {
                 request,
                 new BeanPropertyBindingResult(request, "manualAppointmentRequest"),
                 null,
+                new ExtendedModelMap(),
                 redirect
         );
 
@@ -186,7 +188,7 @@ class PanelControllerCatalogPolicyTest {
     }
 
     @Test
-    void dayManualFormReturnsToTheSelectedDayAfterSaving() {
+    void dayManualFormReturnsToTheSubmittedDayAfterSaving() {
         LocalDate date = LocalDate.of(2030, 1, 7);
         ManualAppointmentRequest request = new ManualAppointmentRequest(
                 "Ana Cliente", "(17) 98888-7777", 2L, 3L, date, LocalTime.of(9, 0), null, false
@@ -194,11 +196,33 @@ class PanelControllerCatalogPolicyTest {
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
 
         String route = controller.manual(request,
-                new BeanPropertyBindingResult(request, "manualAppointmentRequest"), date, redirect);
+                new BeanPropertyBindingResult(request, "manualAppointmentRequest"), date.minusDays(1),
+                new ExtendedModelMap(), redirect);
 
         assertThat(route).isEqualTo("redirect:/panel");
         assertThat(redirect).containsEntry("date", "2030-01-07");
         assertThat(redirect.getFlashAttributes()).containsKey("success");
+    }
+
+    @Test
+    void dayManualConflictKeepsInputOnlyInTheResponseModel() {
+        appointments.conflictOnCreate = true;
+        LocalDate date = LocalDate.of(2030, 1, 7);
+        ManualAppointmentRequest request = new ManualAppointmentRequest(
+                "Ana Cliente", "(17) 98888-7777", 2L, 3L, date, LocalTime.of(9, 5), "Uma nota", true
+        );
+        ExtendedModelMap model = new ExtendedModelMap();
+        RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
+
+        String route = controller.manual(request,
+                new BeanPropertyBindingResult(request, "manualAppointmentRequest"), date.minusDays(1), model, redirect);
+
+        assertThat(route).isEqualTo("panel/manual-appointment");
+        assertThat(model).containsEntry("manualRequest", request)
+                .containsEntry("selectedDate", date.minusDays(1))
+                .containsEntry("error", BookingConflictException.MESSAGE);
+        assertThat(redirect).isEmpty();
+        assertThat(redirect.getFlashAttributes()).isEmpty();
     }
 
     private ServiceItem service() {

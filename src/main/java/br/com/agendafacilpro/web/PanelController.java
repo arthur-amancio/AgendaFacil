@@ -182,33 +182,47 @@ public class PanelController {
     @GetMapping("/panel/appointments/new")
     String newAppointment(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                           Model model) {
+        return manualPage(date, model);
+    }
+
+    @PostMapping("/panel/appointments/manual")
+    String manual(@Valid @ModelAttribute ManualAppointmentRequest request, BindingResult binding,
+                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate returnDate,
+                  Model model, RedirectAttributes r) {
+        if (binding.hasErrors()) {
+            return manualError(request, returnDate, bindingMessage(binding), model, r);
+        }
+        try {
+            AppUser user = current.user();
+            appointments.createManual(user.getEstablishment(), user, request);
+            r.addFlashAttribute("success", "Novo agendamento confirmado. Esse horário ficou indisponível na agenda pública.");
+            if (returnDate == null) {
+                return "redirect:/panel/appointments";
+            }
+            r.addAttribute("date", request.date().toString());
+            return "redirect:/panel";
+        } catch (BusinessException ex) {
+            return manualError(request, returnDate, ex.publicMessage(), model, r);
+        }
+    }
+
+    private String manualError(ManualAppointmentRequest request, LocalDate returnDate, String message,
+                               Model model, RedirectAttributes r) {
+        if (returnDate == null) {
+            return panelError(r, message, "/panel/appointments");
+        }
+        model.addAttribute("manualRequest", request);
+        model.addAttribute("error", message);
+        return manualPage(returnDate, model);
+    }
+
+    private String manualPage(LocalDate date, Model model) {
         AppUser u = shell(model, "appointments", "Novo agendamento", "Reserve pelo telefone ou balcão.");
         Long est = u.getEstablishment().getId();
         model.addAttribute("activeServices", services.findByEstablishmentIdAndActiveTrueOrderBySortOrderAscNameAsc(est));
         model.addAttribute("activeProfessionals", professionals.findByEstablishmentIdAndActiveTrueOrderBySortOrderAscNameAsc(est));
         model.addAttribute("selectedDate", date == null ? LocalDate.now(clock) : date);
         return "panel/manual-appointment";
-    }
-
-    @PostMapping("/panel/appointments/manual")
-    String manual(@Valid @ModelAttribute ManualAppointmentRequest request, BindingResult binding,
-                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate returnDate,
-                  RedirectAttributes r) {
-        String errorPath = returnDate == null ? "/panel/appointments" : "/panel/appointments/new";
-        if (returnDate != null) {
-            r.addAttribute("date", returnDate.toString());
-        }
-        if (binding.hasErrors()) {
-            return panelError(r, bindingMessage(binding), errorPath);
-        }
-        try {
-            AppUser user = current.user();
-            appointments.createManual(user.getEstablishment(), user, request);
-            r.addFlashAttribute("success", "Novo agendamento confirmado. Esse horário ficou indisponível na agenda pública.");
-            return returnDate == null ? "redirect:/panel/appointments" : "redirect:/panel";
-        } catch (BusinessException ex) {
-            return panelError(r, ex.publicMessage(), errorPath);
-        }
     }
 
     @PostMapping("/panel/appointments/{id}/approve")
