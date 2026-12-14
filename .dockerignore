@@ -1,0 +1,10 @@
+**
+!pom.xml
+!src
+!src/main
+!src/main/**
+!ops
+!ops/render
+!ops/render/Dockerfile
+!ops/render/proxy
+!ops/render/proxy/**
