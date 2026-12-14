@@ -122,7 +122,17 @@ async function run() {
         await clickNav(page, page.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
         assert.ok((await page.locator('main').innerText()).includes(publicName));
         await clickNav(page, page.getByRole('button', { name: 'Confirmar agendamento' }), /\/sucesso\//);
-        assert.match((await page.locator('.status-label').innerText()).trim(), /^(Pendente|Confirmado)$/);
+        const receiptUrl = page.url();
+        const receiptStatus = (await page.locator('.status-label').innerText()).trim();
+        assert.match(receiptStatus, /^(Pendente|Confirmado)$/);
+        const pixButton = page.getByRole('button', { name: 'Pagar agora com Pix' });
+        if (receiptStatus === 'Confirmado') {
+            assert.ok(await pixButton.isVisible());
+            assert.ok(await pixButton.isDisabled());
+            assert.ok(await page.getByText('Você pode pagar na barbearia no dia do atendimento.').isVisible());
+        } else {
+            assert.equal(await pixButton.count(), 0);
+        }
         assert.ok((await page.locator('main').innerText()).includes(publicName));
         mobilePage(page, 'public receipt');
         await noOverflow(page, 'public receipt');
@@ -199,7 +209,27 @@ async function run() {
         assert.equal(await preview.inputValue(), '');
         assert.equal(await copy.isDisabled(), true);
         assert.equal(await page.locator('[data-slot-choice]:checked').count(), 0);
-        console.log('Pilot mobile smoke passed: public edit/receipt, daily detail, manual booking and copy slots.');
+        phase = 'Pix placeholder after approval';
+        if (receiptStatus === 'Pendente') {
+            const management = new URL('/panel/appointments', base);
+            management.searchParams.set('startDate', chosenDate);
+            management.searchParams.set('endDate', chosenDate);
+            await page.goto(management.href);
+            const row = page.locator('tr').filter({ hasText: publicName });
+            const approve = row.locator('form[action$="/approve"]').getByRole('button');
+            const [approved] = await Promise.all([
+                page.waitForResponse((response) => response.request().method() === 'POST'
+                    && new URL(response.url()).pathname.endsWith('/approve')),
+                approve.click()
+            ]);
+            assert.equal(approved.status(), 302);
+            await page.goto(receiptUrl);
+            assert.equal((await page.locator('.status-label').innerText()).trim(), 'Confirmado');
+            assert.equal(await page.getByRole('button', { name: 'Pagar agora com Pix' }).isDisabled(), true);
+            assert.ok(await page.getByText('Você pode pagar na barbearia no dia do atendimento.').isVisible());
+            await noOverflow(page, phase);
+        }
+        console.log('Pilot mobile smoke passed: public edit/receipt, daily detail, manual booking, copy slots and disabled Pix.');
     } catch (error) {
         if (page && process.env.SMOKE_ARTIFACT_DIR) {
             try {
