@@ -280,6 +280,19 @@ class PresentationTemplatesTest {
     }
 
     @Test
+    void slotsBackLinkReturnsToServicesOnlyWhenThereIsNoOtherProfessional() throws Exception {
+        model.addAttribute("canChooseDifferentProfessional", false);
+        assertThat(render("public/slots"))
+                .contains("href=\"/agenda/agenda-demo\">← Voltar para serviços")
+                .doesNotContain("← Trocar profissional");
+
+        model.addAttribute("canChooseDifferentProfessional", true);
+        assertThat(render("public/slots"))
+                .contains("href=\"/agenda/agenda-demo/servicos/2/profissionais\">← Trocar profissional")
+                .doesNotContain("← Voltar para serviços");
+    }
+
+    @Test
     void slotsKeepCombinedStepsAndExplainUnavailableTimes() throws Exception {
         String html = render("public/slots");
 
