@@ -14,7 +14,7 @@
 2. **Detalhe ao tocar:** mostrar o agendamento, horário, serviço, situação e contato. Telefone fora da lista principal e nunca na agenda pública. Ao voltar, manter a data selecionada.
 3. **Novo agendamento:** ir direto ao formulário existente, com data e, se houver, horário preenchidos ao tocar em um horário livre. Escolher serviço, informar quem será atendido e o contato, salvar e voltar ao mesmo dia. O atendimento não exige conta de cliente. Nos fluxos atuais, reutilizar o mesmo telefone pode alterar o nome do cadastro. Antes do piloto, separar o nome de quem será atendido do telefone de contato sem reescrever o histórico.
 4. **Bloquear horário:** destacar o atalho para pausas e compromissos, sem remover silenciosamente atendimentos que já existem.
-5. **Copiar horários:** escolher data e serviço e marcar até três opções livres. Usar a disponibilidade do servidor para o profissional, considerando a duração completa, expediente, almoço, bloqueios e reservas. Copiar uma frase que o barbeiro cola e envia pessoalmente no WhatsApp. Se a cópia falhar, deixar o texto selecionável.
+5. **Copiar horários:** escolher data e serviço e marcar até três opções livres. Usar a disponibilidade do servidor para o profissional, considerando a duração completa, expediente, almoço, bloqueios e reservas. Copiar uma frase que o barbeiro cola e envia pessoalmente no WhatsApp. Se não houver opções, mostrar que o dia está sem horários em vez de copiar uma lista antiga. Se a cópia falhar, deixar o texto selecionável.
 
 Exemplo: “Opa! Na sexta (18/12), tenho 9h30, 11h e 15h pra corte. Qual desses fica melhor? Me fala que eu confirmo por aqui.”
 
@@ -22,7 +22,7 @@ A mensagem **não segura os horários** nem contém dados de outros clientes. Qu
 
 ## Antes do piloto
 
-1. Corrigir o comprovante que combina o status “Cancelado” com texto de espera por confirmação. Preservar nome e telefone ao voltar da revisão, sem pôr esses dados na URL.
+1. Corrigir o comprovante que combina o status “Cancelado” com texto de espera por confirmação. Fazer o comprovante orientar corretamente em todos os estados, inclusive pendência expirada. Preservar nome e telefone ao tocar em “Voltar e corrigir”, sem pôr esses dados na URL.
 2. Reduzir os toques para ver a agenda completa do dia e lançar um horário manual. No fluxo público, quando houver só um profissional apto e ativo, evitar a tela extra de seleção, mas mostrar quem vai atender antes de enviar.
 3. Adicionar **Copiar horários** reaproveitando as regras existentes de disponibilidade. Sem automação do WhatsApp, Pix, fidelidade, sincronização externa de calendário ou painel de métricas no primeiro piloto.
 
@@ -31,7 +31,7 @@ A mensagem **não segura os horários** nem contém dados de outros clientes. Qu
 - Em um celular, achar o próximo atendimento, abrir o contato e voltar para o mesmo dia sem instruções. Com sete ou mais agendamentos, nenhum some da lista.
 - Lançar um cliente que veio pelo WhatsApp e confirmar que o mesmo horário deixa de ser oferecido no site. Em duas tentativas simultâneas e sobrepostas, uma manual e outra pública, não permitir que as duas ocupem o horário.
 - Para um serviço de 30 minutos, não oferecer um encaixe de 20 minutos antes do almoço. Conferir bloqueios, reservas pendentes que ocupam vaga, cancelamentos e horários adjacentes.
-- Copiar opções, deixar outra pessoa pegar uma delas e verificar que o sistema pede um novo horário em vez de duplicar a reserva. Testar também a alternativa de seleção manual do texto.
+- Copiar opções, deixar outra pessoa pegar uma delas e verificar que o sistema pede um novo horário em vez de duplicar a reserva, sem apagar os dados já digitados. Testar também a alternativa de seleção manual do texto.
 - Salvar dois atendimentos para pessoas distintas com o mesmo contato, sem trocar os nomes em outros agendamentos. Conferir que visitantes não acessam os dados do painel.
 
 Usar dados fictícios no ensaio. Reaproveitar Java/Spring Boot, Thymeleaf e PostgreSQL. Testar com o barbeiro antes de adicionar funcionalidades maiores.
