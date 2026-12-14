@@ -1,6 +1,11 @@
 package br.com.agendafacilpro.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -12,6 +17,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 
@@ -60,6 +67,34 @@ class PublicBookingControllerFlowTest {
         timezoneController.slots("agenda-demo", 2L, 3L, null, new ExtendedModelMap());
 
         assertThat(appointments.lastSlotsDate).isEqualTo(LocalDate.of(2030, 1, 7));
+    }
+
+    @Test
+    void editReturnsToFormWithPostedDataWithoutBookingOrRedirect() throws Exception {
+        PublicBookingForm form = bookingForm();
+
+        MockMvcBuilders.standaloneSetup(controller).build()
+                .perform(post("/agenda/agenda-demo/editar")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("serviceId", form.serviceId().toString())
+                        .formField("professionalId", form.professionalId().toString())
+                        .formField("date", form.date().toString())
+                        .formField("time", form.time().toString())
+                        .formField("customerName", form.customerName())
+                        .formField("customerPhone", form.customerPhone())
+                        .formField("website", "preserve-honeypot"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("public/data"))
+                .andExpect(header().doesNotExist("Location"))
+                .andExpect(model().attribute("customerName", form.customerName()))
+                .andExpect(model().attribute("customerPhone", form.customerPhone()))
+                .andExpect(model().attribute("selectedDate", form.date()))
+                .andExpect(model().attribute("selectedTime", form.time()))
+                .andExpect(model().attribute("website", "preserve-honeypot"))
+                .andExpect(model().attribute("currentStep", 5));
+
+        assertThat(appointments.created).isZero();
+        assertThat(appointments.validated).isZero();
     }
 
     @Test

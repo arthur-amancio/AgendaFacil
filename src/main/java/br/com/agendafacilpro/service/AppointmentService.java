@@ -94,6 +94,9 @@ public class AppointmentService {
 
     }
 
+    private record SummaryCopy(String message, String nextStep) {
+    }
+
     private record BookingTarget(ServiceItem serviceItem, Professional professional) {
 
     }
@@ -232,13 +235,31 @@ public class AppointmentService {
         String url = est.getWhatsapp() == null || est.getWhatsapp().isBlank()
                 ? null
                 : "https://wa.me/" + est.getWhatsapp() + "?text=" + URLEncoder.encode(text, StandardCharsets.UTF_8);
-        String statusMessage = appointment.getStatus() == AppointmentStatus.CONFIRMED
-                ? "Seu horário foi confirmado."
-                : "Seu pedido foi recebido e aguarda confirmação do estabelecimento.";
-        String nextStep = appointment.getStatus() == AppointmentStatus.CONFIRMED
-                ? "Se precisar falar com o estabelecimento, use o botão do WhatsApp."
-                : "O estabelecimento vai revisar seu pedido. Você pode chamar no WhatsApp se quiser acompanhar.";
-        return new Summary(appointment.getCustomer().getName(), est.getName(), est.getSlug(), appointment.getServiceItem().getName(), appointment.getProfessional().getName(), appointment.getStartAt(), appointment.getEndAt(), view.statusLabel(appointment.getStatus()), statusMessage, nextStep, url);
+        AppointmentStatus status = appointment.getStatus();
+        SummaryCopy copy = switch (status) {
+            case PENDING_APPROVAL -> new SummaryCopy(
+                    "Seu pedido foi recebido e aguarda confirmação do estabelecimento.",
+                    "Consulte este comprovante para acompanhar a resposta.");
+            case CONFIRMED -> new SummaryCopy(
+                    "Seu horário foi confirmado.",
+                    "Compareça na data e no horário indicados neste comprovante.");
+            case COMPLETED -> new SummaryCopy(
+                    "Seu atendimento foi concluído.",
+                    "Para marcar outro atendimento, volte à página do estabelecimento.");
+            case NO_SHOW -> new SummaryCopy(
+                    "Foi registrada uma falta neste horário.",
+                    "Se houver um engano, fale com o estabelecimento.");
+            case CANCELLED -> new SummaryCopy(
+                    "Este agendamento foi cancelado.",
+                    "Se ainda precisar de atendimento, volte à página do estabelecimento e escolha outro horário.");
+            case EXPIRED -> new SummaryCopy(
+                    "Este pedido expirou sem confirmação.",
+                    "Para pedir outro horário, volte à página do estabelecimento.");
+        };
+        return new Summary(appointment.getCustomer().getName(), est.getName(), est.getSlug(),
+                appointment.getServiceItem().getName(), appointment.getProfessional().getName(),
+                appointment.getStartAt(), appointment.getEndAt(), view.statusLabel(status),
+                copy.message(), copy.nextStep(), url);
     }
 
     @Transactional(readOnly = true)
