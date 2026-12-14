@@ -122,7 +122,16 @@ async function run() {
         await clickNav(page, page.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
         assert.ok((await page.locator('main').innerText()).includes(publicName));
         await clickNav(page, page.getByRole('button', { name: 'Confirmar agendamento' }), /\/sucesso\//);
-        assert.match((await page.locator('.status-label').innerText()).trim(), /^(Pendente|Confirmado)$/);
+        const receiptStatus = (await page.locator('.status-label').innerText()).trim();
+        assert.match(receiptStatus, /^(Pendente|Confirmado)$/);
+        const pixButton = page.getByRole('button', { name: 'Pagar agora com Pix' });
+        if (receiptStatus === 'Confirmado') {
+            assert.ok(await pixButton.isVisible());
+            assert.ok(await pixButton.isDisabled());
+            assert.ok(await page.getByText('Você pode pagar na barbearia no dia do atendimento.').isVisible());
+        } else {
+            assert.equal(await pixButton.count(), 0);
+        }
         assert.ok((await page.locator('main').innerText()).includes(publicName));
         mobilePage(page, 'public receipt');
         await noOverflow(page, 'public receipt');
