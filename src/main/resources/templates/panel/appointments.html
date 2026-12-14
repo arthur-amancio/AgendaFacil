@@ -80,7 +80,7 @@
           <tr>
             <th>Data</th>
             <th>Horário</th>
-            <th>Cliente</th>
+            <th>Pessoa atendida</th>
             <th>WhatsApp</th>
             <th>Serviço</th>
             <th>Profissional</th>
@@ -98,7 +98,7 @@
               <strong th:text="${#temporals.format(appt.endAt, 'HH:mm')}">10:00</strong>
             </td>
             <td>
-              <strong th:text="${appt.customer.name}">Cliente</strong>
+              <strong th:text="${appt.displayAttendeeName}">Pessoa atendida</strong>
               <small class="warning-text" th:if="${appt.customer.noShowCount >= 2}">Cliente com faltas</small>
             </td>
             <td th:text="${@view.phone(appt.customer.phoneNormalized)}">(17) 99999-9999</td>

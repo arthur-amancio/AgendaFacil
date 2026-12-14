@@ -34,7 +34,7 @@
           <dd th:text="|${#temporals.format(detail.row.startAt, 'HH:mm')} às ${#temporals.format(detail.row.endAt, 'HH:mm')}|">09:00 às 10:00</dd>
         </div>
         <div class="summary-item" th:if="${detail.phone != null}">
-          <dt>Telefone</dt><dd th:text="${@view.phone(detail.phone)}">(17) 98888-7777</dd>
+          <dt>Telefone de contato</dt><dd th:text="${@view.phone(detail.phone)}">(17) 98888-7777</dd>
         </div>
         <div class="summary-item" th:if="${detail.internalNote != null and not #strings.isEmpty(detail.internalNote)}">
           <dt>Observação interna</dt><dd th:text="${detail.internalNote}">Observação</dd>

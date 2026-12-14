@@ -51,7 +51,7 @@
               <strong>
                 <span th:text="${#temporals.format(appt.startAt, 'HH:mm')}">09:00</span>
                 <span> · </span>
-                <span th:text="${appt.customer.name}">Cliente</span>
+                <span th:text="${appt.displayAttendeeName}">Pessoa atendida</span>
               </strong>
               <small>
                 <span th:text="${appt.serviceItem.name}">Serviço</span>
@@ -80,7 +80,7 @@
         <div class="compact-list" th:if="${not #lists.isEmpty(dashboard.pending)}">
           <div class="compact-item" th:each="appt, iter : ${dashboard.pending}" th:if="${iter.index < 5}">
             <div>
-              <strong th:text="${appt.customer.name}">Cliente</strong>
+              <strong th:text="${appt.displayAttendeeName}">Pessoa atendida</strong>
               <small>
                 <span th:text="${#temporals.format(appt.startAt, 'dd/MM HH:mm')}">24/06 10:00</span>
                 <span> · </span>
