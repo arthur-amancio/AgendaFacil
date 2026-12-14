@@ -18,6 +18,16 @@ O site público continua disponível como opção da plataforma, mas cada loja p
 - **Continuar funcionando se o bot cair:** disponibilizar telefone/atendimento humano e lançamento manual. O dono escolhe se quer ativar o site como alternativa, sem ligar silenciosamente. Quando novas reservas pelo site estiverem desligadas, bloquear também o envio direto no servidor, mas preservar comprovantes e reservas já criadas.
 - **Plano e teste:** encaixar o modo em Agenda + WhatsApp, sem cobrar por um link público que a loja não usa nem criar tabela nova só por esconder o link. Antes de ativar o bot real, testar agenda no celular, recebimento manual, indisponibilidade do bot e a configuração de canal com dados fictícios.
 
+## Evolução opcional: cliente pode deixar o corte pago
+
+Depois de o agendamento estar **confirmado**, oferecer **Pagar agora por Pix** ou **Pagar na barbearia**. Se a reserva ainda depende de aprovação, não criar uma cobrança. Expirar o QR sem pagamento não cancela uma reserva confirmada. Pagamento antecipado opcional não é sinal obrigatório para segurar vaga; não misturar os fluxos.
+
+- Gerar uma cobrança por atendimento, na conta comercial configurada pela própria barbearia. Associar o ID da cobrança, estabelecimento, atendimento, valor e situação. Mostrar QR e Pix copia e cola ou link de checkout; não coletar dados de cartão nem depender de foto de comprovante.
+- Receber a notificação do provedor, validar autenticidade, confirmar o estado da cobrança na API e conferir conta, valor e vínculo antes de dar baixa. Um evento repetido não pode duplicar o recebimento. Se a notificação se perder, consultar novamente o provedor sem criar nova cobrança.
+- No painel, separar **pagamento recebido** de **atendimento concluído** e registrar data, valor e meio. Impedir uma segunda baixa casual quando o corte já está pago. Pagamentos por fora continuam manuais; não tentar deduzir o vínculo de um Pix avulso pelo valor.
+- Se o cliente pagar depois do cancelamento, não ressuscitar a reserva. Sinalizar no painel para tratar reembolso conforme a política informada antes de pagar. Registrar estornos sem apagar o histórico. Em falha do provedor, a opção de pagar na barbearia e a agenda continuam disponíveis.
+- Antes de liberar: testar confirmação, pagamento repetido e atrasado, estorno, janela de indisponibilidade, tentativa de baixa duplicada no painel e pagamento de outra loja. Escolher provedor, custos e condições de reembolso antes de usar dinheiro real. Não faz parte da cobrança da mensalidade da loja.
+
 ## Primeira conversa do bot
 
 1. Cliente escreve “Tem corte amanhã?”. O bot oferece **Agendar** ou **Falar com a barbearia**; aceita toque ou resposta numérica. Se a intenção ou a data estiver ambígua, faz uma pergunta curta em vez de inferir.
