@@ -52,6 +52,14 @@ O administrador usa conta individual com autenticação reforçada. Mudanças de
 3. **Antes de conectar um número real:** testar com duas barbearias fictícias, permissões, mudança de plano, limite atingido e desligamento do bot sem afetar a agenda. Checar a elegibilidade do número comercial atual para coexistência com o WhatsApp Business. Não migrar o número sem aprovação do dono e plano de retorno.
 4. **Piloto:** uma barbearia, sem disparos ou cobrança automática. Medir marcações concluídas sem ajuda, transferências humanas, falhas de entrega e conflitos evitados. Se houver reserva duplicada, vazamento entre lojas ou confirmação falsa, desligar o bot e manter site e agenda manual.
 
+## Parecer de revisão: o que valida o investimento
+
+A revisão com GPT-6.3 Astra manteve a recomendação de WhatsApp e site, mas não recomendou lançar bot e painel comercial juntos. Observar primeiro uma semana típica com agenda móvel, lançamento manual e cópia de horários. Contar quantos pedidos o barbeiro resolve, quanto tempo leva e quantos exigem nova conversa. Só levar o bot a um número real se houver trabalho repetitivo a reduzir. Ter isolamento e controle mínimo do plano desde o primeiro teste com duas lojas; adiar o painel global completo e a cobrança até validar o uso.
+
+- **Origem e limites:** reutilizar as regras de reserva, não o controlador do site. O IP do webhook não identifica o cliente; se ele entrar na cota pública, mensagens de clientes diferentes podem compartilhar o mesmo limite. Preservar a proteção do site e contabilizar o bot por barbearia e remetente verificado, após deduplicar o evento. Registrar origem explicitamente: atendimento lançado pelo barbeiro por causa de uma conversa é Manual; só o horário gravado pelo bot é WhatsApp.
+- **Desfecho de pendências:** não parar em “aguardando aprovação”. Ao aprovar, recusar ou expirar, notificar o cliente se as regras do canal permitirem, ou criar tarefa no painel com um responsável. Revalidar o estado atual antes de enviar uma mensagem atrasada. Testar aprovação seguida de falha no envio e cancelamento: não reenviar uma confirmação que deixou de valer.
+- **Mudança de plano no meio da conversa:** ao desativar a automação, invalidar ofertas ainda não gravadas e preservar reservas e tarefas humanas. Checar permissões também antes de enviar respostas atrasadas. Definir a unidade da cota antes de cobrar e impedir dupla contagem nas retentativas. Testar duas tentativas simultâneas na última unidade, redução de plano e reativação sem ressuscitar ofertas antigas.
+
 ## Referências oficiais
 
 - [Meta: WhatsApp Business Platform e Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
