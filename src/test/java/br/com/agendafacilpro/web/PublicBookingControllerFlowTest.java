@@ -1,9 +1,11 @@
 package br.com.agendafacilpro.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -42,6 +44,51 @@ class PublicBookingControllerFlowTest {
     private final FakeCatalogService catalog = new FakeCatalogService(establishment, service, professional);
     private final FakeAppointmentService appointments = new FakeAppointmentService();
     private final PublicBookingController controller = new PublicBookingController(catalog, appointments, new FakeSettingsService(), Clock.system(ZoneId.of("America/Sao_Paulo")));
+
+    @Test
+    void singleEligibleProfessionalRedirectsToExistingSlotsRoute() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mvc.perform(get("/agenda/agenda-demo/servicos/2/profissionais"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/agenda/agenda-demo/servicos/2/profissionais/3/horarios"));
+
+        mvc.perform(get("/agenda/agenda-demo/servicos/2/profissionais/3/horarios"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("public/slots"))
+                .andExpect(model().attribute("professional", professional))
+                .andExpect(model().attribute("canChooseDifferentProfessional", false));
+        assertThat(appointments.created).isZero();
+    }
+
+    @Test
+    void noEligibleProfessionalStillShowsEmptyChooser() throws Exception {
+        catalog.eligible = List.of();
+
+        MockMvcBuilders.standaloneSetup(controller).build()
+                .perform(get("/agenda/agenda-demo/servicos/2/profissionais"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("public/professionals"))
+                .andExpect(model().attribute("professionals", List.of()));
+    }
+
+    @Test
+    void multipleEligibleProfessionalsKeepChooserAndSlotsBackLink() throws Exception {
+        Professional other = professional(establishment, service);
+        other.setId(4L);
+        other.setName("Profissional 2");
+        catalog.eligible = List.of(professional, other);
+
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mvc.perform(get("/agenda/agenda-demo/servicos/2/profissionais"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("public/professionals"))
+                .andExpect(model().attribute("professionals", List.of(professional, other)));
+
+        mvc.perform(get("/agenda/agenda-demo/servicos/2/profissionais/3/horarios"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("public/slots"))
+                .andExpect(model().attribute("canChooseDifferentProfessional", true));
+    }
 
     @Test
     void reviewStepDoesNotPersistAppointment() {
@@ -201,12 +248,14 @@ class PublicBookingControllerFlowTest {
         private final Establishment establishment;
         private final ServiceItem service;
         private final Professional professional;
+        private List<Professional> eligible;
 
         FakeCatalogService(Establishment establishment, ServiceItem service, Professional professional) {
             super(null, null, null);
             this.establishment = establishment;
             this.service = service;
             this.professional = professional;
+            this.eligible = List.of(professional);
         }
 
         @Override
@@ -226,7 +275,9 @@ class PublicBookingControllerFlowTest {
 
         @Override
         public List<Professional> professionalsForService(Long est, Long serviceId) {
-            return List.of(professional);
+            assertThat(est).isEqualTo(establishment.getId());
+            assertThat(serviceId).isEqualTo(service.getId());
+            return eligible;
         }
     }
 
