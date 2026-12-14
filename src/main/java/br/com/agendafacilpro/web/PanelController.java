@@ -72,7 +72,7 @@ public class PanelController {
         this.clock = clock;
     }
 
-    @GetMapping("/panel")
+    @GetMapping("/panel/resumo")
     String panel(Model model) {
         AppUser u = shell(model, "dashboard", "Dashboard", "Resumo inteligente para acompanhar hoje, pendências e próximos horários.");
         Long est = u.getEstablishment().getId();
@@ -179,18 +179,35 @@ public class PanelController {
         return "panel/reports";
     }
 
+    @GetMapping("/panel/appointments/new")
+    String newAppointment(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                          Model model) {
+        AppUser u = shell(model, "appointments", "Novo agendamento", "Reserve pelo telefone ou balcão.");
+        Long est = u.getEstablishment().getId();
+        model.addAttribute("activeServices", services.findByEstablishmentIdAndActiveTrueOrderBySortOrderAscNameAsc(est));
+        model.addAttribute("activeProfessionals", professionals.findByEstablishmentIdAndActiveTrueOrderBySortOrderAscNameAsc(est));
+        model.addAttribute("selectedDate", date == null ? LocalDate.now(clock) : date);
+        return "panel/manual-appointment";
+    }
+
     @PostMapping("/panel/appointments/manual")
-    String manual(@Valid @ModelAttribute ManualAppointmentRequest request, BindingResult binding, RedirectAttributes r) {
+    String manual(@Valid @ModelAttribute ManualAppointmentRequest request, BindingResult binding,
+                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate returnDate,
+                  RedirectAttributes r) {
+        String errorPath = returnDate == null ? "/panel/appointments" : "/panel/appointments/new";
+        if (returnDate != null) {
+            r.addAttribute("date", returnDate.toString());
+        }
         if (binding.hasErrors()) {
-            return panelError(r, bindingMessage(binding), "/panel/appointments");
+            return panelError(r, bindingMessage(binding), errorPath);
         }
         try {
             AppUser user = current.user();
             appointments.createManual(user.getEstablishment(), user, request);
             r.addFlashAttribute("success", "Novo agendamento confirmado. Esse horário ficou indisponível na agenda pública.");
-            return "redirect:/panel/appointments";
+            return returnDate == null ? "redirect:/panel/appointments" : "redirect:/panel";
         } catch (BusinessException ex) {
-            return panelError(r, ex.publicMessage(), "/panel/appointments");
+            return panelError(r, ex.publicMessage(), errorPath);
         }
     }
 

@@ -11,7 +11,7 @@
   </div>
 
   <nav class="side-nav" aria-label="Menu do painel">
-    <a th:href="@{/panel}" th:classappend="${activePage == 'dashboard' ? ' active' : ''}" th:aria-current="${activePage == 'dashboard' ? 'page' : null}">Dashboard</a>
+    <a th:href="@{/panel}" th:classappend="${activePage == 'dashboard' ? ' active' : ''}" th:aria-current="${activePage == 'dashboard' ? 'page' : null}">Agenda do dia</a>
     <a th:href="@{/panel/agenda}" th:classappend="${activePage == 'agenda' ? ' active' : ''}" th:aria-current="${activePage == 'agenda' ? 'page' : null}">Agenda</a>
     <a th:href="@{/panel/appointments}" th:classappend="${activePage == 'appointments' ? ' active' : ''}" th:aria-current="${activePage == 'appointments' ? 'page' : null}">Agendamentos</a>
     <a th:href="@{/panel/customers}" th:classappend="${activePage == 'customers' ? ' active' : ''}" th:aria-current="${activePage == 'customers' ? 'page' : null}">Clientes</a>

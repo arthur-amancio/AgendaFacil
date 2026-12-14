@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Copiar horários · AgendaFácil Pro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script defer th:src="@{/js/copy-slots.js}"></script>
+</head>
+
+<body class="admin-page">
+  <aside th:replace="~{panel/fragments :: sidebar(${activePage})}"></aside>
+
+  <main class="admin-main">
+    <header class="admin-header page-header">
+      <div>
+        <span class="eyebrow">Agenda</span>
+        <h1 class="page-title">Copiar horários</h1>
+        <p class="page-subtitle">Escolha até três opções para enviar no WhatsApp. Copiar não reserva o horário.</p>
+      </div>
+      <a class="btn secondary" th:href="@{/panel(date=${selectedDate})}">Voltar à agenda</a>
+    </header>
+
+    <div th:replace="~{panel/fragments :: flash}"></div>
+
+    <section class="admin-card" aria-labelledby="choose-service">
+      <h2 id="choose-service">Data e serviço</h2>
+      <p th:if="${#lists.isEmpty(services)}">Cadastre um serviço ativo para consultar horários.</p>
+      <form class="admin-form" th:unless="${#lists.isEmpty(services)}" th:action="@{/panel/copy-slots}" method="get">
+        <label>Data
+          <input type="date" name="date" required th:value="${selectedDate}" th:min="${today}">
+        </label>
+        <label>Serviço
+          <select name="serviceId" required>
+            <option value="">Selecione</option>
+            <option th:each="item : ${services}" th:value="${item.id}"
+                    th:selected="${item.id == selectedServiceId}" th:text="${item.name}">Corte</option>
+          </select>
+        </label>
+        <button class="btn primary" type="submit">Consultar horários</button>
+      </form>
+    </section>
+
+    <section class="admin-card" th:if="${service != null}" aria-labelledby="choose-professional">
+      <h2 id="choose-professional">Profissional</h2>
+      <p th:if="${#lists.isEmpty(professionals)}">Não há profissional ativo para este serviço.</p>
+      <form class="admin-form" th:unless="${#lists.isEmpty(professionals)}" th:action="@{/panel/copy-slots}" method="get">
+        <input type="hidden" name="date" th:value="${selectedDate}">
+        <input type="hidden" name="serviceId" th:value="${selectedServiceId}">
+        <label>Quem realizará o serviço?
+          <select name="professionalId" required>
+            <option value="">Selecione</option>
+            <option th:each="item : ${professionals}" th:value="${item.id}"
+                    th:selected="${professional != null and item.id == professional.id}"
+                    th:text="${item.name}">Profissional</option>
+          </select>
+        </label>
+        <button class="btn secondary" type="submit">Ver horários disponíveis</button>
+      </form>
+    </section>
+
+    <section class="admin-card" th:if="${professional != null}" aria-labelledby="slot-options">
+      <h2 id="slot-options" th:text="|Horários disponíveis · ${#temporals.format(selectedDate, 'dd/MM/yyyy')}|">Horários disponíveis</h2>
+      <p th:if="${#lists.isEmpty(slots)}" role="status">Não há horários disponíveis para essa data, serviço e profissional.</p>
+
+      <div th:unless="${#lists.isEmpty(slots)}" data-copy-slots
+           th:attr="data-booking-date=${messageDate}, data-service=${service.name}">
+        <fieldset>
+          <legend>Marque de uma a três opções</legend>
+          <div class="chip-list">
+            <label class="chip check-line" th:each="slot : ${slots}">
+              <input type="checkbox" data-slot-choice th:value="${slot.messageTime}">
+              <span th:text="${#temporals.format(slot.start, 'HH:mm')}">10:00</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div data-copy-controls hidden>
+          <div class="admin-form">
+            <label>Mensagem para o WhatsApp
+              <textarea data-copy-preview rows="4" readonly placeholder="Marque os horários para preparar a mensagem."></textarea>
+            </label>
+            <button class="btn primary" type="button" data-copy-button disabled>Copiar horários</button>
+            <p data-copy-status role="status" aria-live="polite"></p>
+          </div>
+        </div>
+        <noscript><p>Você ainda pode consultar os horários acima e digitá-los no WhatsApp.</p></noscript>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
