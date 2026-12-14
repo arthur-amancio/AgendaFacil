@@ -8,6 +8,16 @@
 - **Barbeiro:** usa o painel existente no celular. A agenda mostra todos os atendimentos e identifica a origem: Site, WhatsApp ou Manual. Uma seção pequena de WhatsApp mostra conexão, atendimentos que pediram ajuda e falhas de envio. Não reconstruir um WhatsApp inteiro no painel.
 - **Administrador da plataforma:** tem um painel separado para gerenciar todas as barbearias, planos e estado das integrações. Cada barbearia mantém acesso apenas à própria agenda e aos próprios clientes.
 
+## Opção por loja: WhatsApp para o cliente, painel privado para a equipe
+
+O site público continua disponível como opção da plataforma, mas cada loja pode escolher não oferecer novas reservas pelo site. No modo WhatsApp, a pessoa marca pelo bot ou fala com o barbeiro, que pode lançar por ela. Não criar uma segunda agenda nem tratar o painel privado como parte do site público.
+
+- **Agenda de hoje:** horário, nome, serviço, situação do atendimento e origem. Abrir detalhes ao tocar, com atalho para agendar manualmente, bloquear um horário e assumir pedidos de ajuda. Filtrar por dia e, quando houver equipe, por profissional.
+- **Recebimentos de cortes:** começar com controle manual: valor cobrado, quanto foi recebido, meio de pagamento e opção de corrigir o lançamento. Mostrar total recebido no dia e valores ainda em aberto, sem contar um atendimento cancelado como receita nova nem apagar um recebimento já registrado. “Atendimento concluído” e “Pagamento recebido” são estados distintos; guardar a data do recebimento e distinguir o total em dinheiro do Pix/cartão sem fazer conciliação automática.
+- **Sem pagamento pelo bot no piloto:** não coletar dados de cartão nem validar comprovante por chat. O cliente paga como já paga hoje. A mensalidade devida pela barbearia à plataforma continua separada dos recebimentos de cortes.
+- **Continuar funcionando se o bot cair:** disponibilizar telefone/atendimento humano e lançamento manual. O dono escolhe se quer ativar o site como alternativa, sem ligar silenciosamente. Quando novas reservas pelo site estiverem desligadas, bloquear também o envio direto no servidor, mas preservar comprovantes e reservas já criadas.
+- **Plano e teste:** encaixar o modo em Agenda + WhatsApp, sem cobrar por um link público que a loja não usa nem criar tabela nova só por esconder o link. Antes de ativar o bot real, testar agenda no celular, recebimento manual, indisponibilidade do bot e a configuração de canal com dados fictícios.
+
 ## Primeira conversa do bot
 
 1. Cliente escreve “Tem corte amanhã?”. O bot oferece **Agendar** ou **Falar com a barbearia**; aceita toque ou resposta numérica. Se a intenção ou a data estiver ambígua, faz uma pergunta curta em vez de inferir.
