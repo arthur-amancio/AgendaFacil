@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda do dia · AgendaFácil Pro</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/daily-agenda.css}">
+  <script defer th:src="@{/js/app.js}"></script>
+</head>
+<body class="admin-page">
+  <aside th:replace="~{panel/fragments :: sidebar(${activePage})}"></aside>
+  <main class="admin-main">
+    <header class="admin-header page-header">
+      <div>
+        <span class="eyebrow" th:text="${establishment.name}">Estabelecimento</span>
+        <h1 class="page-title" th:text="${selectedDate == todayDate ? 'Agenda de hoje' : 'Agenda do dia'}">Agenda do dia</h1>
+        <p class="page-subtitle" th:text="${#temporals.format(selectedDate, 'dd/MM/yyyy')}">24/06/2026</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn primary" th:href="@{/panel/appointments/new(date=${selectedDate})}">Novo agendamento</a>
+        <a class="btn secondary" th:href="@{/panel/copy-slots(date=${selectedDate})}">Copiar horários</a>
+        <a class="btn secondary" th:href="@{/panel/time-blocks(date=${selectedDate})}">Bloquear horário</a>
+      </div>
+    </header>
+    <div th:replace="~{panel/fragments :: flash}"></div>
+    <section class="admin-card">
+      <nav class="daily-navigation" aria-label="Escolher dia da agenda">
+        <a class="btn secondary" th:href="@{/panel(date=${previousDate})}">Dia anterior</a>
+        <a class="btn secondary" th:href="@{/panel}">Hoje</a>
+        <a class="btn secondary" th:href="@{/panel(date=${nextDate})}">Próximo dia</a>
+      </nav>
+      <form class="filter-form daily-date-form" th:action="@{/panel}" method="get">
+        <label>Ir para a data <input name="date" type="date" th:value="${selectedDate}" required></label>
+        <button class="btn secondary" type="submit">Ver dia</button>
+      </form>
+      <div class="section-title">
+        <h2>Agendamentos</h2>
+        <span th:text="${#lists.size(dayRows)}">0</span>
+      </div>
+      <ul class="daily-list" th:unless="${#lists.isEmpty(dayRows)}">
+        <li th:each="row : ${dayRows}">
+          <a class="compact-item daily-item" th:href="@{/panel/appointments/{id}(id=${row.id},date=${selectedDate})}">
+            <time th:datetime="${row.startAt}" th:text="${#temporals.format(row.startAt, 'HH:mm')}">09:00</time>
+            <span class="daily-who">
+              <strong th:text="${row.customerName}">Cliente</strong>
+              <small th:text="|${row.serviceName} · ${row.professionalName}|">Serviço · Profissional</small>
+            </span>
+            <span th:class="${@view.badgeClass(row.status)}" th:text="${@view.statusLabel(row.status)}">Status</span>
+          </a>
+        </li>
+      </ul>
+      <p class="empty-state" th:if="${#lists.isEmpty(dayRows)}">Nenhum agendamento para este dia.</p>
+    </section>
+    <nav class="daily-navigation" aria-label="Mais opções da agenda">
+      <a class="btn secondary" th:href="@{/panel/agenda}">Ver semana e filtros</a>
+      <a class="btn secondary" th:href="@{/panel/resumo}">Ver resumo</a>
+    </nav>
+  </main>
+</body>
+</html>
