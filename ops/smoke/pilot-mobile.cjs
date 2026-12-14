@@ -41,7 +41,13 @@ async function noOverflow(page, label) {
 
 async function clickNav(page, locator, url) {
     await locator.click();
-    await page.waitForURL(url, { waitUntil: 'domcontentloaded' });
+    try {
+        await page.waitForURL(url, { waitUntil: 'domcontentloaded' });
+    } catch (error) {
+        const alerts = await page.locator('[role=alert]').allTextContents();
+        error.message += ' | path=' + new URL(page.url()).pathname + '; alerts=' + alerts.map((alert) => alert.trim()).join(' | ');
+        throw error;
+    }
 }
 
 function mobilePage(page, label) {
