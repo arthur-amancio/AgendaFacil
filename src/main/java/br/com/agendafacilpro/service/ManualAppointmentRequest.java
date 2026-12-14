@@ -30,6 +30,10 @@ public record ManualAppointmentRequest(
         LocalTime time,
         @Size(max = 500, message = "A observação está muito longa.")
         String internalNote,
-        boolean forceBlockedCustomer
+        Boolean forceBlockedCustomer
 ) {
+    public ManualAppointmentRequest {
+        // Browsers omit an unchecked checkbox. Treat omission as no override.
+        forceBlockedCustomer = Boolean.TRUE.equals(forceBlockedCustomer);
+    }
 }
