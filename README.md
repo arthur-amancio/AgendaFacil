@@ -20,7 +20,7 @@ A aplicação combina páginas renderizadas no servidor, regras de agendamento, 
 
 [Funcionalidades](#funcionalidades) · [Execução local](#como-executar) · [Configuração](#variáveis-de-ambiente) · [Deploy](docs/DEPLOYMENT.md) · [Piloto para barbearias](docs/PILOTO-BARBEARIA.md)
 
-O [piloto para barbearias](docs/PILOTO-BARBEARIA.md) descreve a agenda diária no celular, o agendamento manual para clientes de fora do site e a proposta de copiar horários para o WhatsApp. Ele separa o que já existe do que ainda precisa ser implementado e testado. A proposta de evolução está em [WhatsApp e planos por barbearia](docs/WHATSAPP-E-PLANOS.md).
+O [piloto para barbearias](docs/PILOTO-BARBEARIA.md) descreve a agenda diária no celular, o agendamento manual para clientes de fora do site e a proposta de copiar horários para o WhatsApp. Ele separa o que já existe do que ainda precisa ser implementado e testado. O [roteiro operacional](docs/ROTEIRO-OPERACIONAL-BARBEARIA.md) reúne o plano do piloto de um mês, da marcação ao recebimento, e os testes antes de liberar [WhatsApp e planos por barbearia](docs/WHATSAPP-E-PLANOS.md).
 
 ## Funcionalidades
 
