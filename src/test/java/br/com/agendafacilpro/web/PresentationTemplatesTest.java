@@ -218,7 +218,7 @@ class PresentationTemplatesTest {
         assertThat(confirm)
                 .contains("action=\"/agenda/agenda-demo/confirmar\"", "method=\"post\"",
                         "name=\"customerName\"", "name=\"customerPhone\"", "name=\"website\"",
-                        "name=\"_csrf\"", "Voltar e corrigir")
+                        "name=\"_csrf\"", "formaction=\"/agenda/agenda-demo/editar\"", "Voltar e corrigir")
                 .doesNotContain("onclick=\"history.back()\"", "customerName=", "customerPhone=");
     }
 
