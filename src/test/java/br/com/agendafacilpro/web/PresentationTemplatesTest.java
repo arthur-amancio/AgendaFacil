@@ -31,12 +31,14 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.spring6.view.ThymeleafViewResolver;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
+import br.com.agendafacilpro.domain.AppointmentStatus;
 import br.com.agendafacilpro.domain.Establishment;
 import br.com.agendafacilpro.domain.EstablishmentSettings;
 import br.com.agendafacilpro.domain.Professional;
 import br.com.agendafacilpro.domain.ServiceItem;
 import br.com.agendafacilpro.service.AppointmentService;
 import br.com.agendafacilpro.service.CatalogService;
+import br.com.agendafacilpro.service.DailyAgendaService;
 import br.com.agendafacilpro.service.DashboardService;
 import br.com.agendafacilpro.service.EstablishmentSettingsService;
 import br.com.agendafacilpro.ui.AppointmentViewUtil;
@@ -107,6 +109,15 @@ class PresentationTemplatesTest {
         model.addAttribute("selectedTime", LocalTime.of(9, 0));
         model.addAttribute("todayDate", DATE);
         model.addAttribute("next7Date", DATE.plusDays(6));
+        model.addAttribute("previousDate", DATE.minusDays(1));
+        model.addAttribute("nextDate", DATE.plusDays(1));
+        model.addAttribute("backDate", DATE);
+        var dailyRow = new DailyAgendaService.Row(8L, "Oitavo cliente", "Corte", "Profissional",
+                DATE.atTime(9, 0), DATE.atTime(9, 30), AppointmentStatus.CONFIRMED);
+        model.addAttribute("dayRows", List.of(dailyRow));
+        model.addAttribute("detail", new DailyAgendaService.Detail(dailyRow, "11912345678",
+                "https://wa.me/5511912345678", null));
+
         model.addAttribute("customerName", "Cliente de demonstração");
         model.addAttribute("customerPhone", "11999999999");
         model.addAttribute("slots", List.of(
@@ -141,7 +152,7 @@ class PresentationTemplatesTest {
     @ParameterizedTest
     @ValueSource(strings = {"login", "public/establishment", "public/professionals", "public/slots",
             "public/data", "public/confirm", "public/success", "panel/dashboard", "panel/agenda",
-            "panel/appointments", "panel/customers", "panel/services", "panel/professionals",
+            "panel/appointments", "panel/daily-agenda", "panel/appointment-detail", "panel/manual-appointment", "panel/customers", "panel/services", "panel/professionals",
             "panel/time-blocks", "panel/settings", "panel/reports", "error", "error/403", "error/404", "error/500"})
     void templatesRenderAndPreservePostCsrf(String template) throws Exception {
         int step = switch (template) {
@@ -195,6 +206,17 @@ class PresentationTemplatesTest {
                 assertThat(Files.readString(file)).as(file.toString()).doesNotContain("th:utext");
             }
         }
+    }
+
+    @Test
+    void dailyAgendaKeepsContactBehindDetailsAndPreservesDate() throws Exception {
+        String day = render("panel/daily-agenda");
+        assertThat(day).contains("Oitavo cliente", "/panel/appointments/8?date=" + DATE,
+                "/panel/appointments/new?date=" + DATE, "/panel/copy-slots?date=" + DATE)
+                .doesNotContain("11912345678", "wa.me");
+        assertThat(render("panel/appointment-detail")).contains("/panel?date=" + DATE,
+                "https://wa.me/5511912345678");
+        assertThat(render("panel/manual-appointment")).contains("name=\"returnDate\"", "value=\"" + DATE + "\"");
     }
 
     @Test
