@@ -196,7 +196,7 @@ public class PanelController {
                   RedirectAttributes r) {
         String errorPath = returnDate == null ? "/panel/appointments" : "/panel/appointments/new";
         if (returnDate != null) {
-            r.addAttribute("date", returnDate);
+            r.addAttribute("date", returnDate.toString());
         }
         if (binding.hasErrors()) {
             return panelError(r, bindingMessage(binding), errorPath);
