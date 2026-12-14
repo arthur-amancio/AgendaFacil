@@ -1,0 +1,61 @@
+# WhatsApp, agenda unificada e planos por barbearia
+
+**Status: proposta para depois do piloto inicial.** Não há bot conectado nesta entrega. Mantemos o [piloto simples](PILOTO-BARBEARIA.md) como primeira etapa e a agenda atual como fonte oficial dos agendamentos.
+
+## Decisão: WhatsApp e site, sem separar as agendas
+
+- **Cliente:** pode marcar pelo site sem conta, conversar pelo WhatsApp sem abrir o site, ou pedir ao barbeiro para lançar o horário por ele.
+- **Barbeiro:** usa o painel existente no celular. A agenda mostra todos os atendimentos e identifica a origem: Site, WhatsApp ou Manual. Uma seção pequena de WhatsApp mostra conexão, atendimentos que pediram ajuda e falhas de envio. Não reconstruir um WhatsApp inteiro no painel.
+- **Administrador da plataforma:** tem um painel separado para gerenciar todas as barbearias, planos e estado das integrações. Cada barbearia mantém acesso apenas à própria agenda e aos próprios clientes.
+
+## Primeira conversa do bot
+
+1. Cliente escreve “Tem corte amanhã?”. O bot oferece **Agendar** ou **Falar com a barbearia**; aceita toque ou resposta numérica. Se a intenção ou a data estiver ambígua, faz uma pergunta curta em vez de inferir.
+2. Identifica serviço e data, repetindo dia da semana e data de calendário para conferir. Se só houver um profissional elegível, usa esse profissional e mostra seu nome no resumo. Oferece até três horários que comportem o serviço inteiro.
+3. O cliente escolhe uma opção. O bot confirma **quem será atendido** e usa o número da conversa como contato; não pressupõe que o dono do número é quem vai cortar. Antes de gravar, mostra serviço, profissional, data e horário, com as opções **Confirmar** e **Trocar**.
+4. Ao confirmar, chama a mesma operação de agendamento usada pelo site, respeitando as regras públicas. Informa o resultado real: confirmado, aguardando aprovação ou horário ocupado. Se ficou ocupado, oferece alternativas sem pedir de novo os dados já válidos.
+5. Em qualquer etapa, “falar com alguém” coloca o atendimento na fila da barbearia e pausa o bot naquela conversa. Informa que uma pessoa vai responder quando puder, sem prometer resposta imediata. O barbeiro retoma o bot explicitamente quando fizer sentido. No piloto, áudio e pedidos fora do fluxo vão para atendimento humano.
+
+Começar com um fluxo guiado em Java. IA não é necessária para lançar o piloto. Se vier depois, pode ajudar a interpretar a frase; nunca decide disponibilidade ou grava um horário sem validação e confirmação explícita.
+
+## Pontos críticos e soluções
+
+| Risco | Como resolver |
+| --- | --- |
+| Duas pessoas escolhem a mesma vaga | Consultar a disponibilidade do servidor e revalidar o intervalo inteiro ao gravar; manter a garantia de não sobreposição do PostgreSQL. A oferta não segura vaga; uma solicitação pendente válida já ocupa o intervalo. |
+| Cliente toca em uma opção antiga ou WhatsApp reenvia um evento | Vincular cada opção à barbearia, conversa e sessão, com validade curta. Processar cada ID de mensagem uma vez e cada confirmação de sessão uma vez, inclusive em tentativas simultâneas. Uma repetição deve devolver o resultado já salvo, não criar outra reserva. |
+| A visita foi salva, mas a resposta não chegou | Separar estado do agendamento de entrega da mensagem. Registrar agendamento e tarefa de notificação na mesma transação; tentar entregar depois e registrar falha separadamente. Em caso de resposta incerta do provedor, não prometer entrega sem duplicatas. Nunca recriar a reserva só para reenviar. |
+| Cliente fala com o bot enquanto o barbeiro tenta responder | Fila com indicação de quem assumiu e pausa por conversa. Se a barbearia usar o aplicativo no mesmo número, testar a compatibilidade do atendimento manual e o comportamento da integração antes de anunciar essa opção. |
+| Número desconectado, cota atingida ou WhatsApp fora do ar | Deixar site e agenda manual funcionando. Mostrar no painel por que a automação parou e onde o barbeiro pode agir. O link do site continua divulgado separadamente; não depender de enviar um aviso por um canal indisponível. |
+| Mensagens de uma loja aparecem na outra | Associar cada número comercial da API a uma única barbearia, validar a assinatura dos eventos e resolver a barbearia no servidor antes de acessar dados. Isolar sessão, fila e permissões por estabelecimento; não confiar em identificadores enviados pelo cliente. |
+| Gastos ou mensagens que ninguém esperava | Usar a API oficial, começar com conversas iniciadas pelo cliente e sem campanhas. Controlar uso, limite e custos por barbearia. Não assumir que respostas dentro da janela são gratuitas: conferir franquia, tarifas do Brasil, forma de pagamento da conta e eventual taxa do provedor antes do piloto. Fora da janela de 24 horas, mensagens proativas precisam de modelo aprovado aplicável; confirmar condições de contato e preço antes de habilitar lembretes. |
+| Exposição de clientes | Mostrar no painel só o necessário para atendimento, restringir acesso por papel e estabelecimento, evitar telefone e conteúdo de conversa nos logs, definir retenção e proteger credenciais fora do Git. Não importar histórico antigo por padrão. |
+
+## Administração e planos
+
+Hoje o sistema isola estabelecimentos e tem papéis `OWNER` e `STAFF`; o cadastro inicial tem um procedimento operacional. O papel **Administrador da plataforma** e a gestão de planos são novos. Não transformar `OWNER` em acesso global.
+
+| Papel | Acesso proposto |
+| --- | --- |
+| Administrador da plataforma | Cadastrar, ativar ou pausar barbearias; gerenciar planos e exceções com prazo; ver conexão, consumo agregado e falhas da integração. Sem acesso padrão a conversas ou dados de clientes. |
+| Dono da barbearia | Ver e gerenciar a própria agenda, equipe e configuração do WhatsApp; acompanhar uso e seu plano. |
+| Equipe | Ver e operar apenas a agenda da própria barbearia, conforme permissões; definir antes do piloto em equipe se cada profissional vê só a própria agenda. |
+
+Começar com dois planos, sem preços publicados: **Agenda** (site público, painel e marcação manual) e **Agenda + WhatsApp** (bot oficial, fila humana e cota configurável). Separar plano contratado, situação da barbearia, estado do número e uso. Verificar permissões e recursos no servidor, não só na interface. Definir claramente o que conta na cota, o período, o fuso e a diferença entre limite do produto e cobrança do provedor. Adiar cobrança automática.
+
+O administrador usa conta individual com autenticação reforçada. Mudanças de plano, cota, status ou integração devem registrar autor, data, motivo e valores anterior e novo. Se o plano perder WhatsApp, não apagar reservas nem desativar o site: desligar só a automação e explicar o motivo no painel. Se for necessário acesso excepcional de suporte a dados, tratar separadamente com autorização, prazo e auditoria.
+
+## Entrega em etapas e testes
+
+1. **Base:** corrigir comprovante, telefone compartilhado e experiência da agenda no celular. Manter agendamento manual e “Copiar horários”. Testar com dados fictícios.
+2. **Bot de teste:** usar Cloud API oficial com número de teste. Testar site contra bot no mesmo horário, evento repetido, oferta vencida, cliente pendente, falha de envio após salvamento e transferência humana.
+3. **Antes de conectar um número real:** testar com duas barbearias fictícias, permissões, mudança de plano, limite atingido e desligamento do bot sem afetar a agenda. Checar a elegibilidade do número comercial atual para coexistência com o WhatsApp Business. Não migrar o número sem aprovação do dono e plano de retorno.
+4. **Piloto:** uma barbearia, sem disparos ou cobrança automática. Medir marcações concluídas sem ajuda, transferências humanas, falhas de entrega e conflitos evitados. Se houver reserva duplicada, vazamento entre lojas ou confirmação falsa, desligar o bot e manter site e agenda manual.
+
+## Referências oficiais
+
+- [Meta: WhatsApp Business Platform e Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
+- [Meta: Webhooks do WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview/)
+- [Meta: Envio de mensagens](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages/)
+- [WhatsApp: Política de mensagens comerciais](https://business.whatsapp.com/policy)
+- [Meta: Preços e janela de atendimento](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/)

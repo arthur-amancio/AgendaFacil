@@ -26,6 +26,8 @@ A mensagem **não segura os horários** nem contém dados de outros clientes. Qu
 2. Reduzir os toques para ver a agenda completa do dia e lançar um horário manual. No fluxo público, quando houver só um profissional apto e ativo, evitar a tela extra de seleção, mas mostrar quem vai atender antes de enviar.
 3. Adicionar **Copiar horários** reaproveitando as regras existentes de disponibilidade. Sem automação do WhatsApp, Pix, fidelidade, sincronização externa de calendário ou painel de métricas no primeiro piloto.
 
+A [proposta de WhatsApp e gestão de planos](WHATSAPP-E-PLANOS.md) é uma etapa posterior. O piloto inicial não depende da automação.
+
 ## Como saber se ficou bom
 
 - Em um celular, achar o próximo atendimento, abrir o contato e voltar para o mesmo dia sem instruções. Com sete ou mais agendamentos, nenhum some da lista.
