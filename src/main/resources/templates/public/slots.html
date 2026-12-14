@@ -23,7 +23,8 @@
     </ol>
   </nav>
 
-  <a class="back" th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais(slug=${establishment.slug},serviceId=${service.id})}">← Trocar profissional</a>
+  <a class="back" th:if="${canChooseDifferentProfessional}" th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais(slug=${establishment.slug},serviceId=${service.id})}">← Trocar profissional</a>
+  <a class="back" th:unless="${canChooseDifferentProfessional}" th:href="@{/agenda/{slug}(slug=${establishment.slug})}">← Voltar para serviços</a>
 
   <div class="booking-layout">
     <aside class="booking-summary" aria-label="Resumo do agendamento">
