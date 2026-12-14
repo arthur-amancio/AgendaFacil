@@ -18,7 +18,9 @@ Sistema web de agendamento para pequenos estabelecimentos e profissionais de ser
 
 A aplicação combina páginas renderizadas no servidor, regras de agendamento, autenticação e persistência relacional. O repositório também documenta a configuração de produção, o proxy reverso e os endpoints internos de saúde.
 
-[Funcionalidades](#funcionalidades) · [Execução local](#como-executar) · [Configuração](#variáveis-de-ambiente) · [Deploy](docs/DEPLOYMENT.md)
+[Funcionalidades](#funcionalidades) · [Execução local](#como-executar) · [Configuração](#variáveis-de-ambiente) · [Deploy](docs/DEPLOYMENT.md) · [Piloto para barbearias](docs/PILOTO-BARBEARIA.md)
+
+O [piloto para barbearias](docs/PILOTO-BARBEARIA.md) descreve a agenda diária no celular, o agendamento manual para clientes de fora do site e a proposta de copiar horários para o WhatsApp. Ele separa o que já existe do que ainda precisa ser implementado e testado.
 
 ## Funcionalidades
 
