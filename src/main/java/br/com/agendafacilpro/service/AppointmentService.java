@@ -90,7 +90,7 @@ public class AppointmentService {
 
     }
 
-    public record Summary(String customer, String establishment, String establishmentSlug, String service, String professional, LocalDateTime start, LocalDateTime end, String status, String statusMessage, String nextStep, String whatsappUrl) {
+    public record Summary(String customer, String establishment, String establishmentSlug, String service, String professional, LocalDateTime start, LocalDateTime end, String status, String statusMessage, String nextStep, String whatsappUrl, boolean confirmed) {
 
     }
 
@@ -270,7 +270,7 @@ public class AppointmentService {
         return new Summary(appointment.getDisplayAttendeeName(), est.getName(), est.getSlug(),
                 appointment.getServiceItem().getName(), appointment.getProfessional().getName(),
                 appointment.getStartAt(), appointment.getEndAt(), view.statusLabel(status),
-                copy.message(), copy.nextStep(), url);
+                copy.message(), copy.nextStep(), url, status == AppointmentStatus.CONFIRMED);
     }
 
     @Transactional(readOnly = true)
