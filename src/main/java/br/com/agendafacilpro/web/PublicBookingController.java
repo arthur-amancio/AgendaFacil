@@ -81,9 +81,9 @@ public class PublicBookingController {
     }
 
     @GetMapping("/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/dados")
-    String data(@PathVariable String slug, @PathVariable Long serviceId, @PathVariable Long professionalId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time, @RequestParam(required = false) String customerName, @RequestParam(required = false) String customerPhone, Model model) {
+    String data(@PathVariable String slug, @PathVariable Long serviceId, @PathVariable Long professionalId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time, Model model) {
         Establishment e = catalog.establishment(slug);
-        dataModel(model, e, serviceId, professionalId, date, time, customerName, customerPhone);
+        dataModel(model, e, serviceId, professionalId, date, time, null, null);
         return "public/data";
     }
 
@@ -103,6 +103,19 @@ public class PublicBookingController {
         model.addAttribute("website", form.website());
         addFlow(model, 6);
         return "public/confirm";
+    }
+
+    @PostMapping("/agenda/{slug}/editar")
+    String edit(@PathVariable String slug, @Valid @ModelAttribute PublicBookingForm form, BindingResult binding,
+                Model model, HttpServletResponse response) {
+        Establishment e = catalog.establishment(slug);
+        if (binding.hasErrors()) {
+            return publicFormError(model, e, form, bindingMessage(binding), response);
+        }
+        dataModel(model, e, form.serviceId(), form.professionalId(), form.date(), form.time(),
+                form.customerName(), form.customerPhone());
+        model.addAttribute("website", form.website());
+        return "public/data";
     }
 
     @PostMapping("/agenda/{slug}/confirmar")
