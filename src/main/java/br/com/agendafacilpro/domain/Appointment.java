@@ -29,6 +29,9 @@ public class Appointment {
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     private Customer customer;
 
+    @Column(name = "attendee_name", length = 120)
+    private String attendeeName;
+
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "service_item_id")
     private ServiceItem serviceItem;
@@ -85,6 +88,18 @@ public class Appointment {
 
     public void setCustomer(Customer customer) {
         this.customer = customer;
+    }
+
+    public String getAttendeeName() {
+        return attendeeName;
+    }
+
+    public void setAttendeeName(String attendeeName) {
+        this.attendeeName = attendeeName;
+    }
+
+    public String getDisplayAttendeeName() {
+        return attendeeName == null || attendeeName.isBlank() ? "Nome do atendido não registrado" : attendeeName;
     }
 
     public ServiceItem getServiceItem() {
