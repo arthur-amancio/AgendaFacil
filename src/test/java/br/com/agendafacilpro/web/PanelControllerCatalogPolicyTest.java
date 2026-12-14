@@ -185,6 +185,22 @@ class PanelControllerCatalogPolicyTest {
         assertThat(redirect.getFlashAttributes().get("error")).isEqualTo(BookingConflictException.MESSAGE);
     }
 
+    @Test
+    void dayManualFormReturnsToTheSelectedDayAfterSaving() {
+        LocalDate date = LocalDate.of(2030, 1, 7);
+        ManualAppointmentRequest request = new ManualAppointmentRequest(
+                "Ana Cliente", "(17) 98888-7777", 2L, 3L, date, LocalTime.of(9, 0), null, false
+        );
+        RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
+
+        String route = controller.manual(request,
+                new BeanPropertyBindingResult(request, "manualAppointmentRequest"), date, redirect);
+
+        assertThat(route).isEqualTo("redirect:/panel");
+        assertThat(redirect).containsEntry("date", "2030-01-07");
+        assertThat(redirect.getFlashAttributes()).containsKey("success");
+    }
+
     private ServiceItem service() {
         ServiceItem service = new ServiceItem();
         service.setId(2L);
