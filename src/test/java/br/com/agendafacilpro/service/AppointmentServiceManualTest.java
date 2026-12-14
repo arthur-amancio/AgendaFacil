@@ -285,6 +285,7 @@ class AppointmentServiceManualTest {
 
         assertThat(summary.customer()).isEqualTo("Ana Cliente");
         assertThat(summary.status()).isEqualTo(label);
+        assertThat(summary.confirmed()).isEqualTo(status == AppointmentStatus.CONFIRMED);
         assertThat(summary.statusMessage()).contains(message);
         assertThat(summary.nextStep()).contains(nextStep);
         if (status != AppointmentStatus.PENDING_APPROVAL) {
