@@ -58,6 +58,8 @@ O dono pode usar o modo WhatsApp e painel privado sem abrir agenda pública. Se 
 
 ## 6. Ordem de entrega e critérios para liberar
 
+O [checklist do primeiro PR](REVISAO-ANTES-DE-PROGRAMAR.md) lista os arquivos, testes e divisão do trabalho antes de alterar o Java.
+
 1. **Base antes do piloto:** corrigir comprovante, retorno de formulário e telefone compartilhado; abrir a agenda no dia selecionado sem cortar após seis; testar cadastro manual, horários/pausas, concorrência e acesso ao painel.
 2. **Piloto de um mês:** começar depois de um ensaio com dados fictícios. Observar se o barbeiro, sem instruções, acha o próximo atendimento, oferece opções e registra um cliente de fora do site. Medir se o uso justifica automatizar o WhatsApp.
 3. **Bot em ambiente de teste:** testar duas barbearias isoladas, fila humana, eventos repetidos, aviso atrasado, mensagens fora da janela, cota, troca de plano e perda de conexão. Só usar número real com autorização do dono, compatibilidade conferida e plano de retorno à marcação manual.
