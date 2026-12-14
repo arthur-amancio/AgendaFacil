@@ -61,7 +61,7 @@
       <input type="hidden" name="website" th:value="${website}">
 
       <div class="review-actions">
-        <a class="btn secondary" th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/dados(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id},date=${selectedDate},time=${selectedTime})}">Voltar e corrigir</a>
+        <button class="btn secondary" type="submit" th:formaction="@{/agenda/{slug}/editar(slug=${establishment.slug})}">Voltar e corrigir</button>
         <button class="btn primary" type="submit">Confirmar agendamento</button>
       </div>
     </form>
