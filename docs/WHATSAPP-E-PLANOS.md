@@ -45,6 +45,13 @@ Começar com dois planos, sem preços publicados: **Agenda** (site público, pai
 
 O administrador usa conta individual com autenticação reforçada. Mudanças de plano, cota, status ou integração devem registrar autor, data, motivo e valores anterior e novo. Se o plano perder WhatsApp, não apagar reservas nem desativar o site: desligar só a automação e explicar o motivo no painel. Se for necessário acesso excepcional de suporte a dados, tratar separadamente com autorização, prazo e auditoria.
 
+## Como validar o preço no piloto
+
+- Cobrar mensalidade por barbearia, não por cliente ou agendamento. Testar primeiro com uma loja e um profissional, sem taxa de instalação ou cobrança automática. Só começar a cobrar após o teste e com aceite explícito do dono.
+- O plano Agenda tem preço fixo; WhatsApp é um adicional. Antes de oferecer o bot, medir respostas enviadas, custo do provedor e tempo de suporte. O piso por loja precisa cobrir infraestrutura rateada, suporte, custo de cobrança e consumo de mensagens.
+- Não anunciar mensagens ilimitadas. Separar a cota comercial do produto da franquia do provedor; mensagens de serviço e modelos podem ter preços diferentes. Medir mensagens enviadas para prever a cota do produto e entregues/classificadas para conferir custos. Alertar antes de atingir a cota e, no piloto, passar para atendimento manual sem cobrança surpresa. A agenda e o site continuam operando.
+- Não publicar valores definitivos antes de validar aceitação e custo real com a primeira loja.
+
 ## Falta de pagamento: suspender novas reservas, preservar as existentes
 
 - **Em dia:** a loja usa os recursos do plano. **Em atraso:** avisar o dono no painel, mostrar o vencimento, o saldo em aberto e como regularizar. Dar um prazo de carência claro, definido antes de contratar (por exemplo, sete dias corridos no piloto). Não suspender por falha de integração ou pagamento ainda em análise.
