@@ -86,7 +86,7 @@ class AppointmentServiceManualTest {
         professional.getServices().add(serviceItem);
         when(hoursRepo.findByEstablishmentIdAndDayOfWeek(eq(1L), any(DayOfWeek.class))).thenReturn(Optional.of(hours(establishment)));
 
-        when(appointments.findByEstablishmentIdAndStatusAndStartAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of());
+        when(appointments.findByEstablishmentIdAndStatusAndStartAtLessThanEqual(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of());
         when(appointments.findByEstablishmentIdAndStatusAndCreatedAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of());
         when(services.findByIdAndEstablishmentId(2L, 1L)).thenReturn(Optional.of(serviceItem));
         when(professionals.findByIdAndEstablishmentId(3L, 1L)).thenReturn(Optional.of(professional));
@@ -252,7 +252,7 @@ class AppointmentServiceManualTest {
         service.createManual(establishment, user, request("Ana Cliente", "(17) 98888-7777"));
 
         InOrder order = inOrder(appointments);
-        order.verify(appointments).findByEstablishmentIdAndStatusAndStartAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class));
+        order.verify(appointments).findByEstablishmentIdAndStatusAndStartAtLessThanEqual(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class));
         order.verify(appointments).findByEstablishmentIdAndStatusAndCreatedAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class));
         order.verify(appointments).existsBlockingOverlap(eq(1L), eq(3L), any(LocalDateTime.class), any(LocalDateTime.class), any(), any());
     }
