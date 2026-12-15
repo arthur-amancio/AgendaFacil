@@ -437,21 +437,9 @@ public class PanelController {
             return blockError(form, date, bindingMessage(binding), model);
         }
         try {
-            if (!form.endAt().isAfter(form.startAt())) {
-                throw new InvalidRequestException("Verifique os horários do bloqueio e tente novamente.");
-            }
             AppUser u = current.user();
-            TimeBlock b = new TimeBlock();
-            b.setEstablishment(u.getEstablishment());
-            b.setTitle(form.title().trim());
-            b.setStartAt(form.startAt());
-            b.setEndAt(form.endAt());
-            b.setReason(form.reason());
-            if (form.professionalId() != null) {
-                b.setProfessional(professionals.findByIdAndEstablishmentId(form.professionalId(), u.getEstablishment().getId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Profissional não encontrado para este estabelecimento.")));
-            }
-            blocks.save(b);
+            appointments.createTimeBlock(u.getEstablishment(), form.professionalId(), form.title(), form.reason(),
+                    form.startAt(), form.endAt());
             r.addFlashAttribute("success", "Bloqueio criado com sucesso.");
             r.addAttribute("date", form.startAt().toLocalDate().toString());
             return "redirect:/panel/time-blocks";
@@ -469,11 +457,8 @@ public class PanelController {
     @PostMapping("/panel/time-blocks/{id}/toggle")
     String toggleBlock(@PathVariable Long id, RedirectAttributes r) {
         try {
-            TimeBlock b = blocks.findByIdAndEstablishmentId(id, current.establishmentId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Bloqueio não encontrado para este estabelecimento."));
-            b.setActive(!b.isActive());
-            blocks.save(b);
-            r.addFlashAttribute("success", b.isActive() ? "Bloqueio reativado." : "Bloqueio pausado.");
+            boolean active = appointments.toggleTimeBlock(id, current.establishmentId());
+            r.addFlashAttribute("success", active ? "Bloqueio reativado." : "Bloqueio pausado.");
             return "redirect:/panel/time-blocks";
         } catch (BusinessException ex) {
             return panelError(r, ex.publicMessage(), "/panel/time-blocks");
