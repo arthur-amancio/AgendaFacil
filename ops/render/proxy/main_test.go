@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestForwardedAndHost(t *testing.T) {
@@ -70,5 +73,76 @@ func TestReadinessHasNoDetails(t *testing.T) {
 		if res.Code != tc.want || res.Body.Len() != 0 || !strings.Contains(res.Header().Get("Cache-Control"), "no-store") {
 			t.Errorf("readiness leaked data or returned wrong status: %d, %q", res.Code, res.Body.String())
 		}
+	}
+}
+
+func TestColdStartThroughProxy(t *testing.T) {
+	const host = "staging-example.onrender.com"
+	app := httptest.NewServer(http.NotFoundHandler())
+	u, _ := url.Parse(app.URL)
+	app.Close() // Loopback connection refused, as before Java starts listening.
+	h := edgeHandler(host, u, u.String()+readyPath)
+	for _, tc := range []struct {
+		method, path, accept string
+		starting             bool
+	}{
+		{"GET", "/login?next=private-value", "text/html,application/xhtml+xml", true},
+		{"GET", "/agenda/loja", "text/html", true},
+		{"HEAD", "/panel", "text/html", true},
+		{"POST", "/login", "text/html", false},
+		{"POST", "/agenda/loja/confirmar", "text/html", false},
+		{"GET", "/js/app.js", "text/html", false},
+		{"GET", "/panel", "application/json", false},
+		{"GET", "/_render/ready", "text/html", false},
+	} {
+		req := httptest.NewRequest(tc.method, "http://"+host+tc.path, nil)
+		req.Header.Set("Accept", tc.accept)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != 503 || w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s %s: unexpected response %d %v", tc.method, tc.path, w.Code, w.Header())
+		}
+		if (w.Header().Get("Retry-After") == "10") != tc.starting ||
+			strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") != tc.starting {
+			t.Errorf("%s %s: incorrect retry headers %v", tc.method, tc.path, w.Header())
+		}
+		body := w.Body.String()
+		if strings.Contains(body, "private-value") ||
+			strings.Contains(body, `http-equiv="refresh" content="10"`) != (tc.starting && tc.method == "GET") ||
+			((tc.method == "HEAD" || tc.path == "/_render/ready") && body != "") {
+			t.Errorf("%s %s: unexpected body %q", tc.method, tc.path, body)
+		}
+	}
+}
+
+func TestNoRefreshAfterStartupOrOnTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		started time.Time
+		err     error
+	}{{time.Now().Add(-4 * time.Minute), syscall.ECONNREFUSED}, {time.Now(), context.DeadlineExceeded}} {
+		req := httptest.NewRequest("GET", "/login", nil)
+		req.Header.Set("Accept", "text/html")
+		w := httptest.NewRecorder()
+		proxyError(tc.started)(w, req, tc.err)
+		if w.Code != 503 || w.Header().Get("Retry-After") != "" || strings.Contains(w.Body.String(), "refresh") {
+			t.Errorf("unexpected retry for %v", tc.err)
+		}
+	}
+}
+
+func TestApplicationUnavailableResponsePassesThrough(t *testing.T) {
+	const host = "staging-example.onrender.com"
+	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = io.WriteString(w, "from Java")
+	}))
+	defer app.Close()
+	u, _ := url.Parse(app.URL)
+	req := httptest.NewRequest("GET", "http://"+host+"/login", nil)
+	req.Header.Set("Accept", "text/html")
+	w := httptest.NewRecorder()
+	edgeHandler(host, u, "").ServeHTTP(w, req)
+	if w.Code != 503 || w.Body.String() != "from Java" || w.Header().Get("Retry-After") != "" {
+		t.Errorf("application error was replaced: %d %q", w.Code, w.Body.String())
 	}
 }

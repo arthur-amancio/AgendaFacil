@@ -123,9 +123,7 @@ func edgeHandler(host string, app *url.URL, healthURL string) http.Handler {
 			req.Out.Header.Set("X-Forwarded-Host", host)
 			// Do not forward any claimed visitor IP. Rate limits share loopback.
 		},
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			http.Error(w, "Serviço temporariamente indisponível.", http.StatusServiceUnavailable)
-		},
+		ErrorHandler: proxyError(time.Now()),
 	}
 	health := &http.Client{Transport: transport, Timeout: 3 * time.Second, CheckRedirect: func(
 		req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}
@@ -181,3 +179,49 @@ func publicPath(p string) bool {
 	}
 	return false
 }
+
+// Only retry a browser navigation while the local Java listener is starting.
+// Never refresh a form submission, an upstream response or a slow live request.
+func proxyError(started time.Time) func(http.ResponseWriter, *http.Request, error) {
+	return func(w http.ResponseWriter, r *http.Request, err error) {
+		w.Header().Set("Cache-Control", "no-store")
+		path := r.URL.Path
+		page := path == "/" || path == "/login" || path == "/panel" || path == "/agenda" ||
+			strings.HasPrefix(path, "/panel/") || strings.HasPrefix(path, "/agenda/")
+		if page && (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
+			strings.Contains(r.Header.Get("Accept"), "text/html") &&
+			errors.Is(err, syscall.ECONNREFUSED) && time.Since(started) < 3*time.Minute {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Retry-After", "10")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			if r.Method == http.MethodGet {
+				_, _ = w.Write([]byte(startingPage))
+			}
+			return
+		}
+		http.Error(w, "Serviço temporariamente indisponível.", http.StatusServiceUnavailable)
+	}
+}
+
+const startingPage = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="10">
+<title>Abrindo a agenda · AgendaFácil</title>
+<style>
+body { margin: 12vh auto; padding: 0 1.25rem; max-width: 31rem; font: 1.1rem/1.5 system-ui, sans-serif; color: #172924; }
+h1 { font-size: 1.6rem; line-height: 1.25; }
+</style>
+</head>
+<body>
+<main>
+<strong>AgendaFácil</strong>
+<h1>A agenda está iniciando</h1>
+<p>Depois de um tempo sem uso, a primeira visita pode demorar um pouco.</p>
+<p>Esta página vai tentar abrir de novo em 10 segundos. Pode esperar aqui.</p>
+</main>
+</body>
+</html>`
