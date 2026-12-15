@@ -14,7 +14,13 @@ public interface TimeBlockRepo extends JpaRepository<TimeBlock, Long> {
 
     List<TimeBlock> findTop20ByEstablishmentIdOrderByStartAtDesc(Long establishmentId);
 
-    List<TimeBlock> findByEstablishmentIdAndStartAtBetweenOrderByStartAtAsc(Long establishmentId, LocalDateTime startAt, LocalDateTime endAt);
+    @Query("""
+    select b from TimeBlock b
+    where b.establishment.id=:establishmentId and b.startAt<:endAt and b.endAt>:startAt
+    order by b.startAt asc
+  """)
+    List<TimeBlock> findDuringDay(@Param("establishmentId") Long establishmentId,
+                                  @Param("startAt") LocalDateTime startAt, @Param("endAt") LocalDateTime endAt);
 
     Optional<TimeBlock> findByIdAndEstablishmentId(Long id, Long establishmentId);
 

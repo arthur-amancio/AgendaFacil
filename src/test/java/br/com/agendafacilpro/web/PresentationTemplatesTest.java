@@ -130,7 +130,7 @@ class PresentationTemplatesTest {
         model.addAttribute("slotSuggestions", List.of());
         model.addAttribute("summary", new AppointmentService.Summary("Cliente", establishment.getName(),
                 "agenda-demo", service.getName(), professional.getName(), DATE.atTime(9, 0), DATE.atTime(10, 0),
-                "Confirmado", "Seu agendamento está confirmado", "Esperamos você no horário marcado.", null));
+                "Confirmado", "Seu agendamento está confirmado", "Esperamos você no horário marcado.", null, true));
         model.addAttribute("activePage", "dashboard");
         model.addAttribute("pageTitle", "Painel");
         model.addAttribute("pageSubtitle", "Acompanhe seus atendimentos.");
@@ -316,6 +316,21 @@ class PresentationTemplatesTest {
         assertThat(success)
                 .contains("Seu agendamento está confirmado", "Dados do seu atendimento")
                 .doesNotContain("public-token", "publicToken", "appointmentId", "Agendamento #");
+    }
+
+    @Test
+    void publicReceiptShowsInertPixOnlyForMachineConfirmedState() throws Exception {
+        assertThat(render("public/success"))
+                .contains("Você pode pagar na barbearia", "Pagar agora com Pix</button>",
+                        "disabled", "Nenhuma cobrança foi criada.")
+                .doesNotContain("<form");
+
+        var displayed = (AppointmentService.Summary) model.get("summary");
+        model.addAttribute("summary", new AppointmentService.Summary(displayed.customer(), displayed.establishment(),
+                displayed.establishmentSlug(), displayed.service(), displayed.professional(), displayed.start(),
+                displayed.end(), displayed.status(), displayed.statusMessage(), displayed.nextStep(),
+                displayed.whatsappUrl(), false));
+        assertThat(render("public/success")).doesNotContain("Pagar agora com Pix", "receipt-payment-title");
     }
 
     private String render(String template) throws Exception {

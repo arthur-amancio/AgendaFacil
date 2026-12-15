@@ -88,7 +88,7 @@ class AppointmentServiceNoShowTest {
         when(businessHours.hours(eq(1L), any(LocalDate.class))).thenReturn(Optional.of(dailyHours));
         when(businessHours.fits(eq(dailyHours), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(true);
 
-        when(appointments.findByEstablishmentIdAndStatusAndStartAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class)))
+        when(appointments.findByEstablishmentIdAndStatusAndStartAtLessThanEqual(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class)))
                 .thenReturn(List.of());
         when(appointments.findByEstablishmentIdAndStatusAndCreatedAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class)))
                 .thenReturn(List.of());

@@ -20,11 +20,17 @@
       </div>
 
       <div class="header-actions">
-        <button class="btn primary" type="button" data-modal-open="newBlock">Novo bloqueio</button>
+        <button th:unless="${editingBlock}" class="btn primary" type="button" data-modal-open="newBlock">Novo bloqueio</button>
       </div>
     </header>
 
     <div th:replace="~{panel/fragments :: flash}"></div>
+
+    <section class="admin-card" th:if="${editingBlock}" aria-labelledby="blockFormTitle">
+      <h2 id="blockFormTitle">Novo bloqueio</h2>
+      <p>Escolha início e fim no dia correto. Reservas já confirmadas não são canceladas pelo bloqueio.</p>
+      <div th:replace="~{panel/time-block-form :: blockForm(true)}"></div>
+    </section>
 
     <section class="admin-card">
       <div class="section-title">
@@ -77,7 +83,7 @@
       </div>
     </section>
 
-    <dialog class="modal" id="newBlock" aria-labelledby="newBlockTitle">
+    <dialog th:unless="${editingBlock}" class="modal" id="newBlock" aria-labelledby="newBlockTitle">
       <form method="dialog" class="modal-close-form">
         <button class="modal-close" type="submit" aria-label="Fechar">×</button>
       </form>
@@ -86,40 +92,7 @@
         <h2 id="newBlockTitle">Novo bloqueio</h2>
         <p>Use para almoço, reunião, manutenção ou ausência de profissional.</p>
       </div>
-      <form class="admin-form" th:action="@{/panel/time-blocks}" method="post">
-        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-        <label>
-          Título
-          <input name="title" placeholder="Ex: Almoço, reunião, manutenção" required>
-        </label>
-        <label>
-          Profissional
-          <select name="professionalId">
-            <option value="">Todos os profissionais</option>
-            <option th:each="p : ${activeProfessionals}" th:value="${p.id}" th:text="${p.name}">
-              Profissional
-            </option>
-          </select>
-        </label>
-        <div class="form-row">
-          <label>
-            Início
-            <input name="startAt" type="datetime-local" required>
-          </label>
-          <label>
-            Fim
-            <input name="endAt" type="datetime-local" required>
-          </label>
-        </div>
-        <label>
-          Motivo
-          <input name="reason" placeholder="Motivo opcional">
-        </label>
-        <div class="modal-actions">
-          <button class="btn secondary" type="button" data-modal-close>Cancelar</button>
-          <button class="btn primary" type="submit">Criar bloqueio</button>
-        </div>
-      </form>
+      <div th:replace="~{panel/time-block-form :: blockForm(false)}"></div>
     </dialog>
   </main>
 </body>

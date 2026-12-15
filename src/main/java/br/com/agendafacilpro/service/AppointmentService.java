@@ -26,6 +26,7 @@ import br.com.agendafacilpro.domain.Establishment;
 import br.com.agendafacilpro.domain.EstablishmentSettings;
 import br.com.agendafacilpro.domain.Professional;
 import br.com.agendafacilpro.domain.ServiceItem;
+import br.com.agendafacilpro.domain.TimeBlock;
 import br.com.agendafacilpro.repo.AppointmentRepo;
 import br.com.agendafacilpro.repo.CustomerRepo;
 import br.com.agendafacilpro.repo.ProfessionalRepo;
@@ -90,7 +91,7 @@ public class AppointmentService {
 
     }
 
-    public record Summary(String customer, String establishment, String establishmentSlug, String service, String professional, LocalDateTime start, LocalDateTime end, String status, String statusMessage, String nextStep, String whatsappUrl) {
+    public record Summary(String customer, String establishment, String establishmentSlug, String service, String professional, LocalDateTime start, LocalDateTime end, String status, String statusMessage, String nextStep, String whatsappUrl, boolean confirmed) {
 
     }
 
@@ -138,8 +139,9 @@ public class AppointmentService {
     @Transactional
     public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot) {
         String attendeeName = validatedAttendeeName(name);
+        appointments.lockEstablishmentSchedule(est.getId());
         EstablishmentSettings settings = settingsService.forEstablishment(est);
-        expire(est.getId(), settings);
+        expireLocked(est.getId(), settings);
         BookingGuardService.Decision decision = guard.check(est, phone, ip, honeypot);
         if (!decision.allowed()) {
             throw new InvalidRequestException(decision.message());
@@ -270,7 +272,7 @@ public class AppointmentService {
         return new Summary(appointment.getDisplayAttendeeName(), est.getName(), est.getSlug(),
                 appointment.getServiceItem().getName(), appointment.getProfessional().getName(),
                 appointment.getStartAt(), appointment.getEndAt(), view.statusLabel(status),
-                copy.message(), copy.nextStep(), url);
+                copy.message(), copy.nextStep(), url, status == AppointmentStatus.CONFIRMED);
     }
 
     @Transactional(readOnly = true)
@@ -293,6 +295,7 @@ public class AppointmentService {
 
     @Transactional
     public void approve(Long id, Long est, AppUser user) {
+        appointments.lockEstablishmentSchedule(est);
         Appointment appointment = owned(id, est);
         if (appointment.getStatus() != AppointmentStatus.PENDING_APPROVAL) {
             throw new StateConflictException("Essa reserva não está pendente.");
@@ -387,14 +390,23 @@ public class AppointmentService {
      */
     @Transactional
     public void expire(Long est) {
-        expire(est, settingsService.forEstablishmentId(est));
+        appointments.lockEstablishmentSchedule(est);
+        expireLocked(est, settingsService.forEstablishmentId(est));
     }
 
     @Transactional
     public void expire(Long est, EstablishmentSettings settings) {
-        LocalDateTime now = LocalDateTime.now(clock);
+        appointments.lockEstablishmentSchedule(est);
+        expireLocked(est, settings);
+    }
+
+    private void expireLocked(Long est, EstablishmentSettings settings) {
+        expireLocked(est, settings, LocalDateTime.now(clock));
+    }
+
+    private void expireLocked(Long est, EstablishmentSettings settings, LocalDateTime now) {
         List<Appointment> expired = new ArrayList<>();
-        expired.addAll(appointments.findByEstablishmentIdAndStatusAndStartAtBefore(est, AppointmentStatus.PENDING_APPROVAL, now));
+        expired.addAll(appointments.findByEstablishmentIdAndStatusAndStartAtLessThanEqual(est, AppointmentStatus.PENDING_APPROVAL, now));
         expired.addAll(appointments.findByEstablishmentIdAndStatusAndCreatedAtBefore(est, AppointmentStatus.PENDING_APPROVAL, now.minusMinutes(settings.getPendingExpirationMinutes())));
         List<Appointment> distinctExpired = expired.stream().distinct().toList();
         distinctExpired.forEach(appointment -> {
@@ -403,6 +415,52 @@ public class AppointmentService {
         });
         if (!distinctExpired.isEmpty()) {
             appointments.flush();
+        }
+    }
+
+    @Transactional
+    public TimeBlock createTimeBlock(Establishment establishment, Long professionalId, String title, String reason,
+            LocalDateTime start, LocalDateTime end) {
+        if (!end.isAfter(start)) {
+            throw new InvalidRequestException("Verifique os horários do bloqueio e tente novamente.");
+        }
+        Long est = establishment.getId();
+        appointments.lockEstablishmentSchedule(est);
+        TimeBlock block = new TimeBlock();
+        block.setEstablishment(establishment);
+        if (professionalId != null) {
+            block.setProfessional(professionals.findByIdAndEstablishmentId(professionalId, est)
+                    .orElseThrow(() -> new ResourceNotFoundException("Profissional não encontrado para este estabelecimento.")));
+        }
+        ensureNoBookingUnderBlock(est, professionalId, start, end);
+        block.setTitle(title.trim());
+        block.setReason(reason);
+        block.setStartAt(start);
+        block.setEndAt(end);
+        return blocks.save(block);
+    }
+
+    @Transactional
+    public boolean toggleTimeBlock(Long id, Long est) {
+        appointments.lockEstablishmentSchedule(est);
+        TimeBlock block = blocks.findByIdAndEstablishmentId(id, est)
+                .orElseThrow(() -> new ResourceNotFoundException("Bloqueio não encontrado para este estabelecimento."));
+        if (!block.isActive()) {
+            Long professionalId = block.getProfessional() == null ? null : block.getProfessional().getId();
+            ensureNoBookingUnderBlock(est, professionalId, block.getStartAt(), block.getEndAt());
+        }
+        block.setActive(!block.isActive());
+        return block.isActive();
+    }
+
+    private void ensureNoBookingUnderBlock(Long est, Long professionalId, LocalDateTime start, LocalDateTime end) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        EstablishmentSettings settings = settingsService.forEstablishmentId(est);
+        // Make expiry durable with the block; later increases to pending duration must not revive these rows.
+        expireLocked(est, settings, now);
+        if (appointments.existsBlockingOverlapForBlock(est, professionalId, start, end,
+                AppointmentRules.blockingStatuses())) {
+            throw new StateConflictException("Já existe um agendamento nesse intervalo. Escolha outro horário para o bloqueio.");
         }
     }
 

@@ -44,6 +44,13 @@
       </dl>
     </div>
 
+    <section th:if="${summary.confirmed}" aria-labelledby="receipt-payment-title">
+      <h2 id="receipt-payment-title">Pagamento</h2>
+      <p>Você pode pagar na barbearia no dia do atendimento.</p>
+      <button type="button" class="btn secondary" disabled aria-describedby="receipt-pix-note">Pagar agora com Pix</button>
+      <p id="receipt-pix-note" class="muted">Pix pelo site ainda não está disponível. Nenhuma cobrança foi criada.</p>
+    </section>
+
     <div class="success-actions">
       <a class="btn primary" th:if="${summary.whatsappUrl != null}" th:href="${summary.whatsappUrl}" target="_blank" rel="noopener noreferrer">Chamar no WhatsApp</a>
       <a class="btn secondary" th:href="@{/agenda/{slug}(slug=${summary.establishmentSlug})}">Voltar para o estabelecimento</a>
