@@ -85,7 +85,7 @@ class AppointmentServiceSettingsTest {
         hours.setClosingTime(LocalTime.of(18, 0));
         when(hoursRepo.findByEstablishmentIdAndDayOfWeek(eq(1L), any(DayOfWeek.class))).thenReturn(Optional.of(hours));
 
-        when(appointments.findByEstablishmentIdAndStatusAndStartAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of());
+        when(appointments.findByEstablishmentIdAndStatusAndStartAtLessThanEqual(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of());
         when(appointments.findByEstablishmentIdAndStatusAndCreatedAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of());
         when(services.findByIdAndEstablishmentId(2L, 1L)).thenReturn(Optional.of(serviceItem));
         when(professionals.findByIdAndEstablishmentId(3L, 1L)).thenReturn(Optional.of(professional));
@@ -173,7 +173,7 @@ class AppointmentServiceSettingsTest {
     void expiredPendingReleasesScheduleByChangingStatus() {
         Appointment pending = new Appointment();
         pending.setStatus(AppointmentStatus.PENDING_APPROVAL);
-        when(appointments.findByEstablishmentIdAndStatusAndStartAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of());
+        when(appointments.findByEstablishmentIdAndStatusAndStartAtLessThanEqual(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of());
         when(appointments.findByEstablishmentIdAndStatusAndCreatedAtBefore(eq(1L), eq(AppointmentStatus.PENDING_APPROVAL), any(LocalDateTime.class))).thenReturn(List.of(pending));
 
         service.expire(1L, settingsService.settings);
