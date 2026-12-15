@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -20,6 +23,9 @@ import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -32,6 +38,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import br.com.agendafacilpro.domain.AppointmentStatus;
+import br.com.agendafacilpro.domain.Establishment;
+import br.com.agendafacilpro.repo.EstablishmentRepo;
 
 @SpringBootTest
 @ActiveProfiles("dev")
@@ -40,6 +48,15 @@ class AppointmentOverlapPostgresIntegrationTest {
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedBookingClock {
+        @Bean
+        @Primary
+        Clock bookingBlockTestClock() {
+            return Clock.fixed(Instant.parse("2035-01-09T13:00:00Z"), ZoneId.of("America/Sao_Paulo"));
+        }
+    }
 
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
     private static final LocalDateTime NINE = LocalDateTime.of(2035, 1, 10, 9, 0);
@@ -59,6 +76,12 @@ class AppointmentOverlapPostgresIntegrationTest {
 
     @Autowired
     private AppointmentService appointmentService;
+
+    @Autowired
+    private EstablishmentRepo establishments;
+
+    @Autowired
+    private Clock clock;
 
     @Test
     void concurrentBookingsForSameProfessionalAndPeriodHaveExactlyOneWinner() throws Exception {
@@ -251,6 +274,116 @@ class AppointmentOverlapPostgresIntegrationTest {
             assertSqlState(ex, "23P01");
             return false;
         }
+    }
+
+    @Test
+    void activeBlockAndPublicBookingForTheSameIntervalHaveExactlyOneWinner() throws Exception {
+        BookingData data = bookingData();
+        Establishment establishment = establishment(data);
+        enableBooking(data);
+        CyclicBarrier startTogether = new CyclicBarrier(2);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> booking = executor.submit(() -> trySchedule(startTogether, () ->
+                    appointmentService.create(establishment, data.serviceId(), data.professionalId(), NINE.toLocalDate(),
+                            NINE.toLocalTime(), "Cliente Teste", "17987654321", "127.0.0.1", "")));
+            Future<Boolean> block = executor.submit(() -> trySchedule(startTogether, () ->
+                    appointmentService.createTimeBlock(establishment, null, "Pausa", null, NINE, NINE.plusHours(1))));
+
+            assertThat(List.of(booking.get(20, TimeUnit.SECONDS), block.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+            assertThat(blockingCount(data, NINE, NINE.plusHours(1)) + activeBlocks(data)).isEqualTo(1);
+            // With the identical fixture, an adjacent interval must still be bookable.
+            assertThat(appointmentService.create(establishment, data.serviceId(), data.professionalId(),
+                    NINE.toLocalDate(), NINE.plusHours(1).toLocalTime(), "Cliente Teste",
+                    "17987654322", "127.0.0.1", "").getId()).isNotNull();
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void blockScopeAllowsOtherProfessionalAndAdjacentIntervalsButRejectsGlobalOverlap() {
+        BookingData data = bookingData();
+        Establishment establishment = establishment(data);
+        long otherProfessional = insertProfessional(data.establishmentId());
+        insertAppointment(data, AppointmentStatus.CONFIRMED, NINE, NINE.plusHours(1), NINE.minusDays(1));
+
+        assertThatThrownBy(() -> appointmentService.createTimeBlock(establishment, null, "Global", null, NINE, NINE.plusHours(1)))
+                .isInstanceOf(StateConflictException.class);
+        assertThatThrownBy(() -> appointmentService.createTimeBlock(establishment, data.professionalId(), "Profissional", null, NINE, NINE.plusHours(1)))
+                .isInstanceOf(StateConflictException.class);
+        appointmentService.createTimeBlock(establishment, otherProfessional, "Outra cadeira", null, NINE, NINE.plusHours(1));
+        appointmentService.createTimeBlock(establishment, null, "Antes", null, NINE.minusHours(1), NINE);
+        appointmentService.createTimeBlock(establishment, data.professionalId(), "Depois", null, NINE.plusHours(1), NINE.plusHours(2));
+        assertThat(activeBlocks(data)).isEqualTo(3);
+    }
+
+    @Test
+    void reactivationRejectsLivePendingButExpiredPendingDoesNotProtectTheInterval() {
+        BookingData data = bookingData();
+        Establishment establishment = establishment(data);
+        var block = appointmentService.createTimeBlock(establishment, data.professionalId(), "Pausa", null, NINE, NINE.plusHours(1));
+        assertThat(appointmentService.toggleTimeBlock(block.getId(), data.establishmentId())).isFalse();
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        long pendingId = insertAppointment(data, AppointmentStatus.PENDING_APPROVAL, NINE, NINE.plusHours(1), now);
+        assertThatThrownBy(() -> appointmentService.toggleTimeBlock(block.getId(), data.establishmentId()))
+                .isInstanceOf(StateConflictException.class);
+        assertThat(activeBlocks(data)).isZero();
+        assertThat(status(pendingId)).isEqualTo(AppointmentStatus.PENDING_APPROVAL.name());
+
+        jdbc.update("update appointments set created_at = ? where id = ?", now.minusMinutes(6), pendingId);
+        assertThat(appointmentService.toggleTimeBlock(block.getId(), data.establishmentId())).isTrue();
+        assertThat(activeBlocks(data)).isEqualTo(1);
+        assertThat(status(pendingId)).isEqualTo(AppointmentStatus.EXPIRED.name());
+        jdbc.update("update establishment_settings set pending_expiration_minutes = 60 where establishment_id = ?",
+                data.establishmentId());
+        assertThatThrownBy(() -> appointmentService.approve(pendingId, data.establishmentId()))
+                .isInstanceOf(StateConflictException.class)
+                .hasMessageContaining("não está pendente");
+        assertThat(status(pendingId)).isEqualTo(AppointmentStatus.EXPIRED.name());
+    }
+
+    @Test
+    void pendingExpiresAtItsExactStartBeforeBlockIsCreated() {
+        BookingData data = bookingData();
+        LocalDateTime now = LocalDateTime.now(clock);
+        long pending = insertAppointment(data, AppointmentStatus.PENDING_APPROVAL, now, now.plusHours(1), now.minusMinutes(1));
+
+        appointmentService.createTimeBlock(establishment(data), null, "Pausa", null, now, now.plusHours(1));
+
+        assertThat(status(pending)).isEqualTo(AppointmentStatus.EXPIRED.name());
+        assertThat(activeBlocks(data)).isEqualTo(1);
+    }
+
+    private boolean trySchedule(CyclicBarrier barrier, Runnable mutation) {
+        await(barrier);
+        try {
+            mutation.run();
+            return true;
+        } catch (BusinessException conflict) {
+            assertThat(conflict.publicMessage()).containsAnyOf("não está disponível para este serviço", "agendamento nesse intervalo");
+            return false;
+        }
+    }
+
+    private Establishment establishment(BookingData data) {
+        return establishments.findById(data.establishmentId()).orElseThrow();
+    }
+
+    private void enableBooking(BookingData data) {
+        jdbc.update("insert into professional_services(professional_id, service_item_id) values (?, ?)",
+                data.professionalId(), data.serviceId());
+        jdbc.update("""
+                insert into establishment_business_hours(establishment_id, day_of_week, is_open, opening_time, closing_time)
+                values (?, ?, true, time '08:00', time '18:00')
+                """, data.establishmentId(), NINE.getDayOfWeek().name());
+    }
+
+    private int activeBlocks(BookingData data) {
+        return jdbc.queryForObject("select count(*) from time_blocks where establishment_id = ? and active",
+                Integer.class, data.establishmentId());
     }
 
     private BookingData bookingData() {
