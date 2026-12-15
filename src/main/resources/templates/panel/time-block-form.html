@@ -3,7 +3,7 @@
 <body>
       <form class="admin-form" th:fragment="blockForm(inline)" th:action="@{/panel/time-blocks}" method="post">
         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-        <input type="hidden" name="date" th:value="${selectedDate}">
+        <input type="hidden" name="date" th:value="${#temporals.format(selectedDate, 'yyyy-MM-dd')}">
         <label>
           Título
           <input name="title" maxlength="120" th:value="${blockDraft != null ? blockDraft.title : null}" placeholder="Ex: Almoço, reunião, manutenção" required>
@@ -20,11 +20,11 @@
         <div class="form-row">
           <label>
             Início
-            <input name="startAt" type="datetime-local" th:value="${blockDraft != null and blockDraft.startAt != null ? #temporals.format(blockDraft.startAt, 'yyyy-MM-dd') + 'T' + #temporals.format(blockDraft.startAt, 'HH:mm') : selectedDate + 'T09:00'}" required>
+            <input name="startAt" type="datetime-local" th:value="${blockDraft != null and blockDraft.startAt != null ? #temporals.format(blockDraft.startAt, 'yyyy-MM-dd') + 'T' + #temporals.format(blockDraft.startAt, 'HH:mm') : #temporals.format(selectedDate, 'yyyy-MM-dd') + 'T09:00'}" required>
           </label>
           <label>
             Fim
-            <input name="endAt" type="datetime-local" th:value="${blockDraft != null and blockDraft.endAt != null ? #temporals.format(blockDraft.endAt, 'yyyy-MM-dd') + 'T' + #temporals.format(blockDraft.endAt, 'HH:mm') : selectedDate + 'T09:00'}" required>
+            <input name="endAt" type="datetime-local" th:value="${blockDraft != null and blockDraft.endAt != null ? #temporals.format(blockDraft.endAt, 'yyyy-MM-dd') + 'T' + #temporals.format(blockDraft.endAt, 'HH:mm') : #temporals.format(selectedDate, 'yyyy-MM-dd') + 'T09:00'}" required>
           </label>
         </div>
         <label>
