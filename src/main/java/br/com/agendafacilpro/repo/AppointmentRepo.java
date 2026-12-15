@@ -15,6 +15,21 @@ import br.com.agendafacilpro.domain.AppointmentStatus;
 
 public interface AppointmentRepo extends JpaRepository<Appointment, Long> {
 
+    // The PostgreSQL row is also used by provisioning; take this lock before altering the tenant's schedule.
+    @Query(value = "select id from establishments where id = :establishmentId for update", nativeQuery = true)
+    Optional<Long> lockEstablishmentSchedule(@Param("establishmentId") Long establishmentId);
+
+    @Query("""
+    select count(a)>0 from Appointment a
+    where a.establishment.id=:establishmentId
+      and (:professionalId is null or a.professional.id=:professionalId)
+      and a.startAt<:endAt and a.endAt>:startAt
+      and a.status in :statuses
+  """)
+    boolean existsBlockingOverlapForBlock(@Param("establishmentId") Long establishmentId,
+            @Param("professionalId") Long professionalId, @Param("startAt") LocalDateTime startAt,
+            @Param("endAt") LocalDateTime endAt, @Param("statuses") Collection<AppointmentStatus> statuses);
+
     Optional<Appointment> findByIdAndEstablishmentId(Long id, Long establishmentId);
 
     Optional<Appointment> findByEstablishmentIdAndPublicToken(Long establishmentId, String publicToken);
@@ -35,7 +50,7 @@ public interface AppointmentRepo extends JpaRepository<Appointment, Long> {
 
     List<Appointment> findTop20ByEstablishmentIdAndStatusInOrderByStartAtDesc(Long id, Collection<AppointmentStatus> statuses);
 
-    List<Appointment> findByEstablishmentIdAndStatusAndStartAtBefore(Long id, AppointmentStatus status, LocalDateTime now);
+    List<Appointment> findByEstablishmentIdAndStatusAndStartAtLessThanEqual(Long id, AppointmentStatus status, LocalDateTime now);
 
     List<Appointment> findByEstablishmentIdAndStatusAndCreatedAtBefore(Long id, AppointmentStatus status, LocalDateTime createdBefore);
 
