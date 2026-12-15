@@ -229,6 +229,54 @@ async function run() {
             assert.ok(await page.getByText('Você pode pagar na barbearia no dia do atendimento.').isVisible());
             await noOverflow(page, phase);
         }
+        phase = 'time block with blank optional fields';
+        const selectedSlots = new URL(slotsUrl);
+        selectedSlots.searchParams.set('date', chosenDate);
+        const stale = await context.newPage();
+        const blockStart = times[2].slice(0, 5);
+        const blockEndDate = new Date(chosenDate + 'T' + blockStart + ':00Z');
+        blockEndDate.setUTCMinutes(blockEndDate.getUTCMinutes() + 30);
+        const blockEnd = blockEndDate.toISOString().slice(0, 16);
+        await stale.goto(selectedSlots.href);
+        await clickNav(stale, stale.getByRole('link', { name: 'Escolher horário ' + blockStart, exact: true }), /\/dados\?/);
+        await stale.locator('#customer-name').fill('Cliente bloqueio ' + suffix);
+        await stale.locator('#customer-phone').fill(contact);
+        await clickNav(stale, stale.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
+        const daily = new URL('/panel', base);
+        daily.searchParams.set('date', chosenDate);
+        await page.goto(daily.href);
+        await clickNav(page, page.getByRole('link', { name: 'Bloquear horário' }), /\/panel\/time-blocks/);
+        const modal = page.locator('dialog#newBlock');
+        await page.getByRole('button', { name: 'Novo bloqueio' }).click();
+        assert.equal(await modal.isVisible(), true);
+        await modal.locator('input[name=title]').fill('Bloqueio de teste ' + suffix);
+        await modal.locator('input[name=startAt]').fill(chosenDate + 'T' + blockStart);
+        await modal.locator('input[name=endAt]').fill(blockEnd);
+        assert.equal(await modal.locator('[name=professionalId]').inputValue(), '');
+        assert.equal(await modal.locator('[name=reason]').inputValue(), '');
+        const [saved] = await Promise.all([
+            page.waitForResponse((res) => res.request().method() === 'POST'
+                && new URL(res.url()).pathname === '/panel/time-blocks'),
+            modal.getByRole('button', { name: 'Criar bloqueio' }).click()
+        ]);
+        assert.equal(saved.status(), 302);
+        await page.getByText('Bloqueio criado com sucesso.').waitFor();
+        const blockRow = page.getByRole('row').filter({ hasText: 'Bloqueio de teste ' + suffix });
+        assert.match(await blockRow.innerText(), /Todos.*Ativo/s);
+
+        phase = 'time block rejects stale public confirmation';
+        await page.goto(selectedSlots.href);
+        assert.equal(await page.getByRole('link', { name: 'Escolher horário ' + blockStart, exact: true }).count(), 0);
+        assert.ok(await page.getByRole('group', { name: 'Horário ' + blockStart + ': Horário bloqueado pelo estabelecimento' }).isVisible());
+        const [rejected] = await Promise.all([
+            stale.waitForResponse((res) => res.request().method() === 'POST'
+                && new URL(res.url()).pathname.endsWith('/confirmar')),
+            stale.getByRole('button', { name: 'Confirmar agendamento' }).click()
+        ]);
+        assert.equal(rejected.status(), 400);
+        await stale.getByRole('alert').filter({ hasText: 'Esse horário não está disponível para este serviço.' }).waitFor();
+        assert.equal(await stale.locator('#customer-name').inputValue(), 'Cliente bloqueio ' + suffix);
+        await stale.close();
         console.log('Pilot mobile smoke passed: public edit/receipt, daily detail, manual booking, copy slots and disabled Pix.');
     } catch (error) {
         if (page && process.env.SMOKE_ARTIFACT_DIR) {
