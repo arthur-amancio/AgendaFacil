@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+      <form class="admin-form" th:fragment="blockForm(inline)" th:action="@{/panel/time-blocks}" method="post">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <input type="hidden" name="date" th:value="${selectedDate}">
+        <label>
+          Título
+          <input name="title" maxlength="120" th:value="${blockDraft != null ? blockDraft.title : null}" placeholder="Ex: Almoço, reunião, manutenção" required>
+        </label>
+        <label>
+          Profissional
+          <select name="professionalId">
+            <option value="">Todos os profissionais</option>
+            <option th:each="p : ${activeProfessionals}" th:value="${p.id}" th:selected="${blockDraft != null and blockDraft.professionalId == p.id}" th:text="${p.name}">
+              Profissional
+            </option>
+          </select>
+        </label>
+        <div class="form-row">
+          <label>
+            Início
+            <input name="startAt" type="datetime-local" th:value="${blockDraft != null and blockDraft.startAt != null ? #temporals.format(blockDraft.startAt, 'yyyy-MM-dd') + 'T' + #temporals.format(blockDraft.startAt, 'HH:mm') : selectedDate + 'T09:00'}" required>
+          </label>
+          <label>
+            Fim
+            <input name="endAt" type="datetime-local" th:value="${blockDraft != null and blockDraft.endAt != null ? #temporals.format(blockDraft.endAt, 'yyyy-MM-dd') + 'T' + #temporals.format(blockDraft.endAt, 'HH:mm') : selectedDate + 'T09:00'}" required>
+          </label>
+        </div>
+        <label>
+          Motivo
+          <input name="reason" maxlength="255" th:value="${blockDraft != null ? blockDraft.reason : null}" placeholder="Motivo opcional">
+        </label>
+        <div class="modal-actions">
+          <button th:unless="${inline}" class="btn secondary" type="button" data-modal-close>Cancelar</button>
+          <a th:if="${inline}" class="btn secondary" th:href="@{/panel(date=${selectedDate})}">Voltar para o dia</a>
+          <button class="btn primary" type="submit">Criar bloqueio</button>
+        </div>
+      </form>
+</body>
+</html>

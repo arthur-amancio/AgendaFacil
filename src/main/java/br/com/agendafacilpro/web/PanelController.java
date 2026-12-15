@@ -151,16 +151,22 @@ public class PanelController {
     }
 
     @GetMapping("/panel/time-blocks")
-    String timeBlocks(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, Model model) {
+    String timeBlocks(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                      @RequestParam(defaultValue = "false") boolean novo, Model model) {
+        return blockPage(date, novo, model);
+    }
+
+    private String blockPage(LocalDate date, boolean editing, Model model) {
         AppUser u = shell(model, "blocks", "Bloqueios", "Reserve períodos em que a agenda online não deve aceitar horários.");
         Long est = u.getEstablishment().getId();
         LocalDate selected = date == null ? LocalDate.now(clock) : date;
         List<TimeBlock> timeBlocks = date == null
                 ? blocks.findTop20ByEstablishmentIdOrderByStartAtDesc(est)
-                : blocks.findByEstablishmentIdAndStartAtBetweenOrderByStartAtAsc(est, selected.atStartOfDay(), selected.plusDays(1).atStartOfDay());
+                : blocks.findDuringDay(est, selected.atStartOfDay(), selected.plusDays(1).atStartOfDay());
         model.addAttribute("timeBlocks", timeBlocks);
         model.addAttribute("activeProfessionals", professionals.findByEstablishmentIdAndActiveTrueOrderBySortOrderAscNameAsc(est));
         model.addAttribute("selectedDate", selected);
+        model.addAttribute("editingBlock", editing);
         return "panel/time-blocks";
     }
 
@@ -424,9 +430,11 @@ public class PanelController {
     }
 
     @PostMapping("/panel/time-blocks")
-    String block(@Valid @ModelAttribute TimeBlockForm form, BindingResult binding, RedirectAttributes r) {
+    String block(@Valid @ModelAttribute TimeBlockForm form, BindingResult binding,
+                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                 Model model, RedirectAttributes r) {
         if (binding.hasErrors()) {
-            return panelError(r, bindingMessage(binding), "/panel/time-blocks");
+            return blockError(form, date, bindingMessage(binding), model);
         }
         try {
             if (!form.endAt().isAfter(form.startAt())) {
@@ -445,10 +453,17 @@ public class PanelController {
             }
             blocks.save(b);
             r.addFlashAttribute("success", "Bloqueio criado com sucesso.");
+            r.addAttribute("date", form.startAt().toLocalDate().toString());
             return "redirect:/panel/time-blocks";
         } catch (BusinessException ex) {
-            return panelError(r, ex.publicMessage(), "/panel/time-blocks");
+            return blockError(form, date, ex.publicMessage(), model);
         }
+    }
+
+    private String blockError(TimeBlockForm form, LocalDate date, String message, Model model) {
+        model.addAttribute("blockDraft", form);
+        model.addAttribute("error", message);
+        return blockPage(date, true, model);
     }
 
     @PostMapping("/panel/time-blocks/{id}/toggle")

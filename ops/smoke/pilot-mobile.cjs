@@ -246,22 +246,33 @@ async function run() {
         daily.searchParams.set('date', chosenDate);
         await page.goto(daily.href);
         await clickNav(page, page.getByRole('link', { name: 'Bloquear horário' }), /\/panel\/time-blocks/);
-        const modal = page.locator('dialog#newBlock');
-        await page.getByRole('button', { name: 'Novo bloqueio' }).click();
-        assert.equal(await modal.isVisible(), true);
-        await modal.locator('input[name=title]').fill('Bloqueio de teste ' + suffix);
-        await modal.locator('input[name=startAt]').fill(chosenDate + 'T' + blockStart);
-        await modal.locator('input[name=endAt]').fill(blockEnd);
-        assert.equal(await modal.locator('[name=professionalId]').inputValue(), '');
-        assert.equal(await modal.locator('[name=reason]').inputValue(), '');
+        const blockForm = page.locator('form.admin-form');
+        assert.equal(await blockForm.isVisible(), true, 'The button must open the form directly');
+        assert.ok((await blockForm.locator('[name=startAt]').inputValue()).startsWith(chosenDate));
+        assert.ok((await blockForm.locator('[name=endAt]').inputValue()).startsWith(chosenDate));
+        await noOverflow(page, phase);
+        const title = 'Bloqueio de teste ' + suffix;
+        const start = chosenDate + 'T' + blockStart;
+        await blockForm.locator('[name=title]').fill(title);
+        await blockForm.locator('[name=startAt]').fill(start);
+        await blockForm.locator('[name=endAt]').fill(start);
+        await blockForm.getByRole('button', { name: 'Criar bloqueio' }).click();
+        await page.getByRole('alert').filter({ hasText: 'Verifique os horários do bloqueio e tente novamente.' }).waitFor();
+        assert.equal(await blockForm.locator('[name=title]').inputValue(), title);
+        assert.equal(await blockForm.locator('[name=startAt]').inputValue(), start);
+        assert.equal(await blockForm.locator('[name=endAt]').inputValue(), start);
+        await blockForm.locator('[name=endAt]').fill(blockEnd);
+        assert.equal(await blockForm.locator('[name=professionalId]').inputValue(), '');
+        assert.equal(await blockForm.locator('[name=reason]').inputValue(), '');
         const [saved] = await Promise.all([
             page.waitForResponse((res) => res.request().method() === 'POST'
                 && new URL(res.url()).pathname === '/panel/time-blocks'),
-            modal.getByRole('button', { name: 'Criar bloqueio' }).click()
+            blockForm.getByRole('button', { name: 'Criar bloqueio' }).click()
         ]);
         assert.equal(saved.status(), 302);
         await page.getByText('Bloqueio criado com sucesso.').waitFor();
-        const blockRow = page.getByRole('row').filter({ hasText: 'Bloqueio de teste ' + suffix });
+        assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
+        const blockRow = page.getByRole('row').filter({ hasText: title });
         assert.match(await blockRow.innerText(), /Todos.*Ativo/s);
 
         phase = 'time block rejects stale public confirmation';
@@ -277,7 +288,32 @@ async function run() {
         await stale.getByRole('alert').filter({ hasText: 'Esse horário não está disponível para este serviço.' }).waitFor();
         assert.equal(await stale.locator('#customer-name').inputValue(), 'Cliente bloqueio ' + suffix);
         await stale.close();
-        console.log('Pilot mobile smoke passed: public edit/receipt, daily detail, manual booking, copy slots and disabled Pix.');
+        phase = 'time block rejects manual booking';
+        await page.goto(daily.href);
+        await clickNav(page, page.getByRole('link', { name: 'Novo agendamento' }), /\/panel\/appointments\/new/);
+        const blockedManual = page.locator('form.admin-form');
+        await blockedManual.locator('[name=customerName]').fill('Balcão bloqueado ' + suffix);
+        await blockedManual.locator('[name=customerPhone]').fill(contact);
+        await blockedManual.locator('[name=serviceId]').selectOption(serviceId);
+        await blockedManual.locator('[name=professionalId]').selectOption(professionalId);
+        await blockedManual.locator('[name=time]').fill(blockStart);
+        await blockedManual.getByRole('button', { name: 'Confirmar agendamento' }).click();
+        await page.getByRole('alert').filter({ hasText: 'Esse horário não está disponível para este serviço.' }).waitFor();
+
+        phase = 'time block crosses midnight';
+        await page.goto(daily.href);
+        await clickNav(page, page.getByRole('link', { name: 'Bloquear horário' }), /\/panel\/time-blocks/);
+        const midnightTitle = 'Bloqueio de virada ' + suffix;
+        await blockForm.locator('[name=title]').fill(midnightTitle);
+        await blockForm.locator('[name=startAt]').fill(nextDate(chosenDate, -1) + 'T23:30');
+        await blockForm.locator('[name=endAt]').fill(chosenDate + 'T00:30');
+        await blockForm.getByRole('button', { name: 'Criar bloqueio' }).click();
+        await page.getByText('Bloqueio criado com sucesso.').waitFor();
+        const filtered = new URL('/panel/time-blocks', base);
+        filtered.searchParams.set('date', chosenDate);
+        await page.goto(filtered.href);
+        assert.ok(await page.getByRole('row').filter({ hasText: midnightTitle }).isVisible());
+        console.log('Pilot mobile smoke passed: public edit/receipt, daily detail, manual booking, copy slots, time blocks and disabled Pix.');
     } catch (error) {
         if (page && process.env.SMOKE_ARTIFACT_DIR) {
             try {
