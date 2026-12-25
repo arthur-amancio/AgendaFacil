@@ -127,8 +127,8 @@ async function run() {
         calendar.searchParams.set('selectedDate', calendarStart);
         await page.goto(calendar.href);
         assert.equal(await page.locator('.calendar-grid-event').count(), 26);
-        assert.equal(await page.locator('.calendar-grid-event').evaluateAll((events) =>
-            events.filter((event) => new URL(event.href).searchParams.get('date') === calendarStart).length), 14);
+        assert.equal(await page.locator('.calendar-grid-event').evaluateAll((events, expectedDate) =>
+            events.filter((event) => new URL(event.href).searchParams.get('date') === expectedDate).length, calendarStart), 14);
 
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
