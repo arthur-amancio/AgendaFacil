@@ -58,7 +58,7 @@ class ProductionStartupPostgresIntegrationTest {
         assertThat(environment.getProperty("app.provisioning.enabled", Boolean.class)).isFalse();
         assertThat(zoneId).isEqualTo(ZoneId.of("America/Sao_Paulo"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success", Integer.class))
-                .isEqualTo(12);
+                .isEqualTo(13);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM establishment_settings "
                 + "WHERE protected_booking_enabled OR pending_minutes_per_professional_day IS NOT NULL",
                 Integer.class)).isZero();

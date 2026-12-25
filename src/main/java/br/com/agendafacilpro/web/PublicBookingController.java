@@ -102,7 +102,7 @@ public class PublicBookingController {
 
     @PostMapping("/agenda/{slug}/revisar")
     String review(@PathVariable String slug, @Valid @ModelAttribute PublicBookingForm form, BindingResult binding,
-                  Model model, HttpServletResponse response) {
+                  HttpServletRequest request, Model model, HttpServletResponse response) {
         Establishment e = catalog.establishment(slug);
         if (binding.hasErrors()) {
             return publicFormError(model, e, form, bindingMessage(binding), response);
@@ -114,6 +114,7 @@ public class PublicBookingController {
         }
         dataModel(model, e, form.serviceId(), form.professionalId(), form.date(), form.time(), form.customerName(), form.customerPhone());
         model.addAttribute("website", form.website());
+        model.addAttribute("reviewNonce", BookingReviews.issue(request.getSession(), e.getId(), form, clock.instant()));
         addFlow(model, 6);
         return "public/confirm";
     }
@@ -139,7 +140,9 @@ public class PublicBookingController {
             return publicFormError(model, e, form, bindingMessage(binding), response);
         }
         try {
-            Appointment a = appointments.create(e, form.serviceId(), form.professionalId(), form.date(), form.time(), form.customerName(), form.customerPhone(), request.getRemoteAddr(), form.website());
+            String digest = BookingReviews.verify(request.getSession(false), request.getParameter("reviewNonce"),
+                    e.getId(), form, clock.instant());
+            Appointment a = appointments.create(e, form.serviceId(), form.professionalId(), form.date(), form.time(), form.customerName(), form.customerPhone(), request.getRemoteAddr(), form.website(), digest);
             return "redirect:/agenda/" + slug + "/sucesso/" + a.getPublicToken();
         } catch (BusinessException exception) {
             return publicBusinessError(model, e, form, exception, response);

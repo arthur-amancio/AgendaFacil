@@ -97,7 +97,7 @@ class PublicBookingControllerFlowTest {
                 "agenda-demo",
                 form,
                 new BeanPropertyBindingResult(form, "bookingForm"),
-                new ExtendedModelMap(),
+                new MockHttpServletRequest(), new ExtendedModelMap(),
                 new MockHttpServletResponse()
         );
 
@@ -144,6 +144,12 @@ class PublicBookingControllerFlowTest {
         assertThat(appointments.validated).isZero();
     }
 
+    private MockHttpServletRequest reviewed(PublicBookingForm form) {
+        var request = new MockHttpServletRequest();
+        request.setParameter("reviewNonce", BookingReviews.issue(request.getSession(), 1L, form, Instant.now()));
+        return request;
+    }
+
     @Test
     void finalConfirmationPersistsAppointment() {
         PublicBookingForm form = bookingForm();
@@ -151,7 +157,7 @@ class PublicBookingControllerFlowTest {
                 "agenda-demo",
                 form,
                 new BeanPropertyBindingResult(form, "bookingForm"),
-                new MockHttpServletRequest(),
+                reviewed(form),
                 new ExtendedModelMap(),
                 new MockHttpServletResponse()
         );
@@ -171,7 +177,7 @@ class PublicBookingControllerFlowTest {
                 "agenda-demo",
                 form,
                 new BeanPropertyBindingResult(form, "bookingForm"),
-                new MockHttpServletRequest(),
+                reviewed(form),
                 model,
                 response
         );
@@ -297,7 +303,7 @@ class PublicBookingControllerFlowTest {
         }
 
         @Override
-        public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot) {
+        public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot, String digest) {
             if (conflictOnCreate) {
                 throw new BookingConflictException(new IllegalStateException("simulated database conflict"));
             }

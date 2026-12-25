@@ -150,3 +150,11 @@ Erros de validacao devem voltar como mensagens humanas e nao podem exibir stackt
 ## Testes de isolamento
 
 O isolamento multi-tenant possui testes automatizados para impedir que um estabelecimento altere dados de outro por ID real. Novas operacoes administrativas devem manter consultas por `id + establishmentId`.
+
+## Reenvio da confirmação pública
+
+Cada revisão emite um nonce aleatório para o formulário POST. A sessão mantém um segredo aleatório e até oito revisões por 30 minutos, descartando vencidas e depois a mais antiga. O HMAC-SHA-256 vincula nonce, loja, serviço, profissional, dia, hora, nome aparado, telefone normalizado e honeypot. A chave e o identificador de sessão não entram na tabela, nos logs ou na URL. Após perda da sessão, reinício sem persistência ou descarte da revisão, confira se já há reserva antes de revisar novamente. Uma nova revisão gera uma nova tentativa.
+
+A primeira transação grava a tentativa e a admissão ou recusa sob lock da loja. A segunda pode ser concluída por qualquer reenvio válido da mesma admissão. Antes do commit, um rollback deixa a admissão disponível para revalidar o horário e a capacidade. Após o commit, a referência aponta para o mesmo comprovante, mesmo se a resposta se perder. Uma recusa do guard continua recusada.
+
+A V13 guarda apenas loja, HMAC, decisão, instante e referência da reserva. A cada confirmação válida, o banco remove até 100 registros com mais de 24 horas. A remoção pode atrasar sem tráfego. A validade da revisão independe da limpeza. Esta política não altera a retenção de booking_attempts.
