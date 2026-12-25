@@ -9,6 +9,7 @@ spring:
     cache: true
 
 app:
+  booking-ip-mode: ${APP_BOOKING_IP_MODE:LEGACY_REMOTE_ADDR}
   provisioning:
     enabled: false
 

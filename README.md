@@ -95,12 +95,24 @@ Acesse:
 | DB_USERNAME | usuário do banco |
 | DB_PASSWORD | senha do banco; obrigatória e sem fallback em produção |
 | APP_TIME_ZONE | timezone da aplicação e da sessão PostgreSQL; obrigatório em produção |
+| APP_BOOKING_IP_MODE | `LEGACY_REMOTE_ADDR` (padrão) ou `UNKNOWN` para ignorar IP em reservas públicas |
 | SPRING_PROFILES_ACTIVE | use `dev` localmente, `dev,demo` apenas para demo local e `prod` em produção |
 
 Em producao, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `APP_TIME_ZONE` devem ser
 fornecidos explicitamente antes de iniciar com `SPRING_PROFILES_ACTIVE=prod`.
 Valores ausentes, vazios ou timezone invalido recusam o startup. Os profiles
 `prod,dev`, `prod,demo` e provisioning sem `prod` tambem sao recusados.
+
+`APP_BOOKING_IP_MODE` aceita somente `LEGACY_REMOTE_ADDR` ou `UNKNOWN` e o
+padrão mantém o comportamento legado. `UNKNOWN` não usa cabeçalhos do cliente,
+loopback ou endereço remoto como identidade, nem grava IP em tentativas/reservas
+públicas. Nesse modo, cada estabelecimento precisa ativar o modo protegido de
+pendências e o orçamento explícito por sessão/loja; sem ambos, a solicitação
+pública é recusada com orientação para falar com o estabelecimento. Isso não
+altera limites do painel, reservas manuais ou confirmadas. O orçamento da loja
+é compartilhado e pode ficar indisponível temporariamente para clientes
+legítimos. Esta opção não deve ser ativada em produção sem decisão operacional
+e validação do caminho de ingresso de rede.
 
 Em producao, a aplicacao escuta somente em `127.0.0.1` e deve receber trafego
 exclusivamente de um proxy reverso local. Esse proxy deve remover quaisquer

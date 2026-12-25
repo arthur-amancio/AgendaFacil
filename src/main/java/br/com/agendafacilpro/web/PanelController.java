@@ -325,7 +325,7 @@ public class PanelController {
             ServiceItem s = services.findByIdAndEstablishmentId(id, current.establishmentId())
                     .orElseThrow(() -> new ResourceNotFoundException("Serviço não encontrado para este estabelecimento."));
             applyServiceFields(s, form);
-            s.setActive(form.active());
+            s.setActive(Boolean.TRUE.equals(form.active()));
             services.save(s);
             r.addFlashAttribute("success", "Serviço atualizado com sucesso.");
             return "redirect:/panel/services";
@@ -395,7 +395,7 @@ public class PanelController {
             Long est = current.establishmentId();
             Professional p = professionals.findByIdAndEstablishmentId(id, est)
                     .orElseThrow(() -> new ResourceNotFoundException("Profissional não encontrado para este estabelecimento."));
-            applyProfessionalFields(p, form.name(), form.bio(), form.whatsapp(), form.active(), form.serviceIds(), est);
+            applyProfessionalFields(p, form.name(), form.bio(), form.whatsapp(), Boolean.TRUE.equals(form.active()), form.serviceIds(), est);
             professionals.save(p);
             r.addFlashAttribute("success", "Profissional atualizado com sucesso.");
             return "redirect:/panel/professionals";

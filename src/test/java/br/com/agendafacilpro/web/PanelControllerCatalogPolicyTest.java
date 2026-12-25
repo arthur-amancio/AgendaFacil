@@ -285,6 +285,116 @@ class PanelControllerCatalogPolicyTest {
         assertThat(appointments.lastManualRequest.forceBlockedCustomer()).isEqualTo(override);
     }
 
+    @Test
+    void actualNewServiceFormWithoutActiveFieldCreatesActiveService() throws Exception {
+        var saved = new java.util.concurrent.atomic.AtomicReference<ServiceItem>();
+        when(services.save(any(ServiceItem.class))).thenAnswer(invocation -> {
+            ServiceItem value = invocation.getArgument(0);
+            saved.set(value);
+            return value;
+        });
+
+        MockMvcBuilders.standaloneSetup(controller).build().perform(post("/panel/services")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("name", "Serviço novo")
+                        .formField("durationMinutes", "30"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panel/services"));
+
+        assertThat(saved.get()).isNotNull();
+        assertThat(saved.get().isActive()).isTrue();
+    }
+
+    @Test
+    void editingServiceWithoutActiveFieldArchivesIt() throws Exception {
+        ServiceItem service = service();
+        when(services.findByIdAndEstablishmentId(2L, 1L)).thenReturn(Optional.of(service));
+        when(services.save(any(ServiceItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MockMvcBuilders.standaloneSetup(controller).build().perform(post("/panel/services/2")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("name", "Atendimento Completo")
+                        .formField("durationMinutes", "60"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panel/services"));
+
+        assertThat(service.isActive()).isFalse();
+    }
+
+    @Test
+    void editingProfessionalWithoutActiveFieldArchivesIt() throws Exception {
+        Professional professional = professional();
+        ServiceItem service = service();
+        when(professionals.findByIdAndEstablishmentId(3L, 1L)).thenReturn(Optional.of(professional));
+        when(services.findByIdAndEstablishmentId(2L, 1L)).thenReturn(Optional.of(service));
+        when(professionals.save(any(Professional.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MockMvcBuilders.standaloneSetup(controller).build().perform(post("/panel/professionals/3")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("name", "Profissional 1")
+                        .formField("serviceIds", "2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panel/professionals"));
+
+        assertThat(professional.isActive()).isFalse();
+        verify(professionals).save(professional);
+    }
+
+    @Test
+    void editingProfessionalWithActiveFieldKeepsItActive() throws Exception {
+        Professional professional = professional();
+        ServiceItem service = service();
+        when(professionals.findByIdAndEstablishmentId(3L, 1L)).thenReturn(Optional.of(professional));
+        when(services.findByIdAndEstablishmentId(2L, 1L)).thenReturn(Optional.of(service));
+        when(professionals.save(any(Professional.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MockMvcBuilders.standaloneSetup(controller).build().perform(post("/panel/professionals/3")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("name", "Profissional 1")
+                        .formField("serviceIds", "2")
+                        .formField("active", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panel/professionals"));
+
+        assertThat(professional.isActive()).isTrue();
+        verify(professionals).save(professional);
+    }
+
+    @Test
+    void newProfessionalFormWithoutActiveFieldCreatesActiveProfessional() throws Exception {
+        var saved = new java.util.concurrent.atomic.AtomicReference<Professional>();
+        ServiceItem service = service();
+        when(services.findByIdAndEstablishmentId(2L, 1L)).thenReturn(Optional.of(service));
+        when(professionals.save(any(Professional.class))).thenAnswer(invocation -> {
+            Professional value = invocation.getArgument(0);
+            saved.set(value);
+            return value;
+        });
+
+        MockMvcBuilders.standaloneSetup(controller).build().perform(post("/panel/professionals")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("name", "Profissional novo")
+                        .formField("serviceIds", "2"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panel/professionals"));
+
+        assertThat(saved.get()).isNotNull();
+        assertThat(saved.get().isActive()).isTrue();
+    }
+
+    @Test
+    void invalidActiveValueStillFailsBinding() throws Exception {
+        MockMvcBuilders.standaloneSetup(controller).build().perform(post("/panel/services")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("name", "Serviço novo")
+                        .formField("durationMinutes", "30")
+                        .formField("active", "not-a-boolean"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panel/services"));
+
+        verify(services, never()).save(any(ServiceItem.class));
+    }
+
     private ServiceItem service() {
         ServiceItem service = new ServiceItem();
         service.setId(2L);
@@ -329,7 +439,7 @@ class PanelControllerCatalogPolicyTest {
         private ManualAppointmentRequest lastManualRequest;
 
         FakeAppointmentService() {
-            super(null, null, null, null, null, null, null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         @Override

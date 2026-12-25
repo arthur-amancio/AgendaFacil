@@ -108,10 +108,13 @@ class WebErrorHandlingTest {
         when(catalog.professionalForService(3L, 2L, 1L)).thenReturn(professional);
         when(settings.forEstablishment(establishment)).thenReturn(EstablishmentSettings.defaultsFor(establishment));
         when(appointments.create(any(Establishment.class), eq(2L), eq(3L), any(LocalDate.class),
-                any(LocalTime.class), anyString(), anyString(), anyString(), anyString()))
+                any(LocalTime.class), anyString(), anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenThrow(new BookingConflictException(new SQLException(INTERNAL_DETAIL, "23P01")));
 
-        mvc.perform(validBooking("/agenda/piloto/confirmar"))
+        var session = new org.springframework.mock.web.MockHttpSession();
+        var review = mvc.perform(validBooking("/agenda/piloto/revisar").session(session)).andReturn();
+        mvc.perform(validBooking("/agenda/piloto/confirmar").session(session)
+                .param("reviewNonce", (String) review.getModelAndView().getModel().get("reviewNonce")))
                 .andExpect(status().isConflict())
                 .andExpect(view().name("public/data"))
                 .andExpect(model().attribute("error", BookingConflictException.MESSAGE))

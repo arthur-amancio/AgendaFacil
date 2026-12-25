@@ -1,5 +1,6 @@
 package br.com.agendafacilpro.service;
 
+import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -14,9 +15,13 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
+import br.com.agendafacilpro.config.BookingIpMode;
 import br.com.agendafacilpro.domain.AppUser;
 import br.com.agendafacilpro.domain.Appointment;
 import br.com.agendafacilpro.domain.AppointmentRules;
@@ -52,8 +57,16 @@ public class AppointmentService {
     private final EstablishmentSettingsService settingsService;
     private final BusinessHoursService businessHours;
     private final Clock clock;
+    private final TransactionOperations transactions;
+    private BookingIpMode bookingIpMode = BookingIpMode.LEGACY_REMOTE_ADDR;
+    private static final String UNAVAILABLE = "Não foi possível enviar agora. Fale com o estabelecimento pelo WhatsApp.";
 
-    public AppointmentService(AppointmentRepo a, CustomerRepo c, ServiceItemRepo s, ProfessionalRepo p, TimeBlockRepo b, BookingGuardService g, AppointmentViewUtil v, AppointmentAuditService audit, EstablishmentSettingsService settingsService, BusinessHoursService businessHours, Clock clock) {
+    @Value("${app.booking-ip-mode:LEGACY_REMOTE_ADDR}")
+    void configureBookingIpMode(String value) {
+        bookingIpMode = BookingIpMode.parse(value);
+    }
+
+    public AppointmentService(AppointmentRepo a, CustomerRepo c, ServiceItemRepo s, ProfessionalRepo p, TimeBlockRepo b, BookingGuardService g, AppointmentViewUtil v, AppointmentAuditService audit, EstablishmentSettingsService settingsService, BusinessHoursService businessHours, Clock clock, TransactionOperations transactions) {
         appointments = a;
         customers = c;
         services = s;
@@ -65,6 +78,7 @@ public class AppointmentService {
         this.settingsService = settingsService;
         this.businessHours = businessHours;
         this.clock = clock;
+        this.transactions = transactions;
     }
 
     public enum SlotReason {
@@ -136,16 +150,89 @@ public class AppointmentService {
     /**
      * Cria solicitação pública sem conta do cliente e aplica as configurações antifraude do estabelecimento.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot) {
+        return create(est, serviceId, professionalId, date, time, name, phone, ip, honeypot, null, null);
+    }
+
+    @Transactional(propagation = Propagation.NEVER)
+    public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date,
+                              LocalTime time, String name, String phone, String ip, String honeypot, String digest, String browser) {
         String attendeeName = validatedAttendeeName(name);
-        appointments.lockEstablishmentSchedule(est.getId());
-        EstablishmentSettings settings = settingsService.forEstablishment(est);
+        BookingGuardService.Decision decision = admit(est, phone, ip, honeypot, digest, browser);
+        if (!decision.allowed()) throw new InvalidRequestException(decision.message());
+
+        return transactions.execute(status -> {
+            appointments.lockEstablishmentSchedule(est.getId());
+            if (digest != null) {
+                var claim = appointments.submission(est.getId(), digest).orElseThrow();
+                if (!claim.getAdmitted()) throw new InvalidRequestException("Revise o pedido novamente.");
+                if (claim.getResult() != null) {
+                    return appointments.findByIdAndEstablishmentId(claim.getResult(), est.getId()).orElseThrow();
+                }
+            }
+            // Either sender may finish an interrupted admission. Recheck all booking rules under this lock.
+            Appointment saved = createAfterCheck(est, serviceId, professionalId, date, time, attendeeName, decision,
+                    ip, digest, browser);
+            if (digest != null && appointments.completeSubmission(est.getId(), digest, saved.getId()) != 1) {
+                throw new IllegalStateException("Não foi possível concluir a solicitação.");
+            }
+            return saved;
+        });
+    }
+
+    BookingGuardService.Decision admit(Establishment est, String phone, String ip, String honeypot, String digest, String browser) {
+        return transactions.execute(status -> {
+            appointments.lockEstablishmentSchedule(est.getId());
+            if (digest != null) {
+                appointments.pruneSubmissions();
+                var existing = appointments.submission(est.getId(), digest);
+                if (existing.isPresent()) {
+                    return new BookingGuardService.Decision(existing.get().getAdmitted(),
+                            "Revise o pedido novamente.", PhoneNormalizer.digitsWithoutBrazilCountryCode(phone));
+                }
+            }
+            appointments.pruneBudgets();
+            var settings = settingsService.forEstablishment(est);
+            boolean unknownIp = bookingIpMode == BookingIpMode.UNKNOWN;
+            if (unknownIp && missingProtection(settings, digest, browser)) {
+                return new BookingGuardService.Decision(false, UNAVAILABLE, "");
+            }
+            if (settings.isAttemptBudgetEnabled() && (browser == null || digest == null
+                    || !appointments.reserveBudget(est.getId(), browser, settings.getTenantLimit(),
+                            settings.getSessionLimit(), settings.getBudgetMinutes()))) {
+                // No admission or claim. The same valid review can retry after the fixed window.
+                return new BookingGuardService.Decision(false,
+                        "Não foi possível enviar agora. Tente mais tarde ou fale com a loja pelo WhatsApp.", "");
+            }
+            var decision = unknownIp
+                    ? guard.check(est, phone, ip, honeypot, false)
+                    : guard.check(est, phone, ip, honeypot);
+            if (digest != null) appointments.claim(est.getId(), digest, decision.allowed());
+            return decision;
+        });
+    }
+
+    private boolean missingProtection(EstablishmentSettings settings, String digest, String browser) {
+        return settings == null || digest == null || digest.isBlank() || browser == null || browser.isBlank()
+                || !settings.isProtectedBookingEnabled() || !settings.isAttemptBudgetEnabled()
+                || settings.getPendingMinutesPerProfessionalDay() == null
+                || settings.getPendingMinutesPerProfessionalDay() < 1
+                || settings.getPendingMinutesPerProfessionalDay() > 1440
+                || settings.getSessionLimit() == null || settings.getSessionLimit() < 1
+                || settings.getTenantLimit() == null || settings.getTenantLimit() < settings.getSessionLimit()
+                || settings.getTenantLimit() > 200 || settings.getBudgetMinutes() == null
+                || settings.getBudgetMinutes() < 1 || settings.getBudgetMinutes() > 60;
+    }
+
+    private Appointment createAfterCheck(Establishment est, Long serviceId, Long professionalId,
+                                         LocalDate date, LocalTime time, String attendeeName,
+                                         BookingGuardService.Decision decision, String ip, String digest, String browser) {
+        boolean unknown = bookingIpMode == BookingIpMode.UNKNOWN;
+        EstablishmentSettings settings = unknown ? settingsService.lockForBooking(est.getId())
+                : settingsService.forEstablishment(est);
+        if (unknown && missingProtection(settings, digest, browser)) throw new InvalidRequestException(UNAVAILABLE);
         expireLocked(est.getId(), settings);
-        BookingGuardService.Decision decision = guard.check(est, phone, ip, honeypot);
-        if (!decision.allowed()) {
-            throw new InvalidRequestException(decision.message());
-        }
         BookingTarget target = bookingTarget(est.getId(), serviceId, professionalId);
         ServiceItem serviceItem = target.serviceItem();
         Professional professional = target.professional();
@@ -154,6 +241,17 @@ public class AppointmentService {
         validateSubmittedSlot(est.getId(), professional, serviceItem, start, end);
         if (appointments.countFutureByPhone(est.getId(), decision.normalizedPhone(), AppointmentRules.blockingStatuses(), LocalDateTime.now(clock)) >= settings.getMaxFutureAppointmentsPerPhone()) {
             throw new InvalidRequestException("Para marcar um novo horário, fale com o estabelecimento.");
+        }
+
+        // expireLocked already flushed expired rows under this same lock. Valid slots fit one local day.
+        if (settings.isProtectedBookingEnabled()) {
+            long remaining = (long) settings.getPendingMinutesPerProfessionalDay() - serviceItem.getDurationMinutes();
+            BigDecimal occupied = appointments.pendingSeconds(est.getId(), professional.getId(),
+                    date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+            if (occupied.compareTo(BigDecimal.valueOf(remaining * 60)) > 0) {
+                throw new InvalidRequestException("Não foi possível reservar com este profissional neste dia. "
+                        + "Escolha outra data ou fale com o estabelecimento pelo WhatsApp.");
+            }
         }
 
         Optional<Customer> existing = customers.findByEstablishmentIdAndPhoneNormalized(est.getId(), decision.normalizedPhone());
@@ -175,7 +273,7 @@ public class AppointmentService {
         appointment.setStartAt(start);
         appointment.setEndAt(end);
         appointment.setPublicToken(newPublicToken());
-        appointment.setClientIp(ip);
+        appointment.setClientIp(unknown ? null : ip);
         appointment.setStatus(requiresApproval(isNew, customer, serviceItem, settings) ? AppointmentStatus.PENDING_APPROVAL : AppointmentStatus.CONFIRMED);
         initializeBookingTimestamps(appointment);
         return saveBooking(appointment);
@@ -587,7 +685,8 @@ public class AppointmentService {
     }
 
     private boolean requiresApproval(boolean isNew, Customer customer, ServiceItem serviceItem, EstablishmentSettings settings) {
-        return (isNew && settings.isNewClientRequiresApproval())
+        return settings.isProtectedBookingEnabled()
+                || (isNew && settings.isNewClientRequiresApproval())
                 || customer.getNoShowCount() >= settings.getNoShowCountForManualApproval()
                 || serviceItem.getDurationMinutes() > settings.getLongServiceManualApprovalMinutes();
     }

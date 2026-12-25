@@ -69,7 +69,8 @@ class AppointmentServiceManualTest {
             audit,
             settings,
             businessHours,
-            Clock.system(ZoneId.of("America/Sao_Paulo"))
+            Clock.system(ZoneId.of("America/Sao_Paulo")),
+            org.springframework.transaction.support.TransactionOperations.withoutTransaction()
     );
 
     private Establishment establishment;
