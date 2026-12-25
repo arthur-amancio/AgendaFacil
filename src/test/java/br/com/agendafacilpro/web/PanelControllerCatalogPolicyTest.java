@@ -85,6 +85,26 @@ class PanelControllerCatalogPolicyTest {
     }
 
     @Test
+    void weekNavigationUsesSelectedStartAndPreservesFilters() {
+        LocalDate selected = LocalDate.of(2030, 1, 9);
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        String view = controller.agenda(selected, selected.plusDays(1), 7L,
+                br.com.agendafacilpro.domain.AppointmentStatus.PENDING_APPROVAL, model);
+
+        assertThat(view).isEqualTo("panel/agenda");
+        assertThat(model.get("weekStart")).isEqualTo(selected);
+        assertThat(model.get("next7Date")).isEqualTo(selected.plusDays(6));
+        assertThat(model.get("previousWeekStart")).isEqualTo(selected.minusWeeks(1));
+        assertThat(model.get("nextWeekStart")).isEqualTo(selected.plusWeeks(1));
+        assertThat(((DashboardService.Filter) model.get("filter")).startDate()).isEqualTo(selected);
+        assertThat(((DashboardService.Filter) model.get("filter")).endDate()).isEqualTo(selected.plusDays(6));
+        assertThat(((DashboardService.Filter) model.get("filter")).professionalId()).isEqualTo(7L);
+        assertThat(((DashboardService.Filter) model.get("filter")).status())
+                .isEqualTo(br.com.agendafacilpro.domain.AppointmentStatus.PENDING_APPROVAL);
+    }
+
+    @Test
     void weeklyHoursUpdateUsesAuthenticatedEstablishment() {
         WeeklyBusinessHoursForm form = new WeeklyBusinessHoursForm();
         form.setHours(Arrays.stream(DayOfWeek.values()).map(day -> {
