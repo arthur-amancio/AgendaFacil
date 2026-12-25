@@ -34,6 +34,10 @@ public class EstablishmentSettingsService {
 
     @Transactional
     public EstablishmentSettings update(Establishment establishment, EstablishmentSettingsForm form) {
+        if (form.protectedBookingEnabled() && (form.pendingMinutesPerProfessionalDay() == null
+                || form.pendingMinutesPerProfessionalDay() < 1 || form.pendingMinutesPerProfessionalDay() > 1440)) {
+            throw new InvalidRequestException("Informe o limite diário em minutos antes de ativar o modo protegido.");
+        }
         EstablishmentSettings settings = forEstablishment(establishment);
         settings.setNewClientRequiresApproval(form.newClientRequiresApproval());
         settings.setPendingExpirationMinutes(clamp(form.pendingExpirationMinutes(), 5, 1440));
@@ -45,6 +49,8 @@ public class EstablishmentSettingsService {
         settings.setMinHoursBeforeClientCancel(clamp(form.minHoursBeforeClientCancel(), 0, 168));
         settings.setLongServiceManualApprovalMinutes(clamp(form.longServiceManualApprovalMinutes(), 15, 480));
         settings.setShowPricesOnPublicPage(form.showPricesOnPublicPage());
+        settings.setProtectedBookingEnabled(form.protectedBookingEnabled());
+        settings.setPendingMinutesPerProfessionalDay(form.pendingMinutesPerProfessionalDay());
         return settingsRepo.save(settings);
     }
 
