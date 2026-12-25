@@ -329,7 +329,7 @@ class PanelControllerCatalogPolicyTest {
         private ManualAppointmentRequest lastManualRequest;
 
         FakeAppointmentService() {
-            super(null, null, null, null, null, null, null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         @Override

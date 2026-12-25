@@ -15,7 +15,9 @@ import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import br.com.agendafacilpro.domain.AppUser;
 import br.com.agendafacilpro.domain.Appointment;
@@ -52,8 +54,9 @@ public class AppointmentService {
     private final EstablishmentSettingsService settingsService;
     private final BusinessHoursService businessHours;
     private final Clock clock;
+    private final TransactionOperations transactions;
 
-    public AppointmentService(AppointmentRepo a, CustomerRepo c, ServiceItemRepo s, ProfessionalRepo p, TimeBlockRepo b, BookingGuardService g, AppointmentViewUtil v, AppointmentAuditService audit, EstablishmentSettingsService settingsService, BusinessHoursService businessHours, Clock clock) {
+    public AppointmentService(AppointmentRepo a, CustomerRepo c, ServiceItemRepo s, ProfessionalRepo p, TimeBlockRepo b, BookingGuardService g, AppointmentViewUtil v, AppointmentAuditService audit, EstablishmentSettingsService settingsService, BusinessHoursService businessHours, Clock clock, TransactionOperations transactions) {
         appointments = a;
         customers = c;
         services = s;
@@ -65,6 +68,7 @@ public class AppointmentService {
         this.settingsService = settingsService;
         this.businessHours = businessHours;
         this.clock = clock;
+        this.transactions = transactions;
     }
 
     public enum SlotReason {
@@ -136,16 +140,27 @@ public class AppointmentService {
     /**
      * Cria solicitação pública sem conta do cliente e aplica as configurações antifraude do estabelecimento.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NEVER)
     public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot) {
         String attendeeName = validatedAttendeeName(name);
-        appointments.lockEstablishmentSchedule(est.getId());
-        EstablishmentSettings settings = settingsService.forEstablishment(est);
-        expireLocked(est.getId(), settings);
-        BookingGuardService.Decision decision = guard.check(est, phone, ip, honeypot);
+        // Commit the attempt and release the tenant lock before starting the booking.
+        BookingGuardService.Decision decision = transactions.execute(status -> {
+            appointments.lockEstablishmentSchedule(est.getId());
+            return guard.check(est, phone, ip, honeypot);
+        });
         if (!decision.allowed()) {
             throw new InvalidRequestException(decision.message());
         }
+        return transactions.execute(status -> createAfterCheck(est, serviceId, professionalId, date, time,
+                attendeeName, decision, ip));
+    }
+
+    private Appointment createAfterCheck(Establishment est, Long serviceId, Long professionalId,
+                                         LocalDate date, LocalTime time, String attendeeName,
+                                         BookingGuardService.Decision decision, String ip) {
+        appointments.lockEstablishmentSchedule(est.getId());
+        EstablishmentSettings settings = settingsService.forEstablishment(est);
+        expireLocked(est.getId(), settings);
         BookingTarget target = bookingTarget(est.getId(), serviceId, professionalId);
         ServiceItem serviceItem = target.serviceItem();
         Professional professional = target.professional();

@@ -288,7 +288,7 @@ class PublicBookingControllerFlowTest {
         private LocalDate lastSlotsDate;
 
         FakeAppointmentService() {
-            super(null, null, null, null, null, null, null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         @Override
