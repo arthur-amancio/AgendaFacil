@@ -30,9 +30,7 @@ class CalendarWeekViewTest {
                 }
             } else if (dayIndex <= 6) {
                 appointments.add(appointment(monday.plusDays(dayIndex), LocalTime.of(10, 0)));
-                if (dayIndex <= 5) {
-                    appointments.add(appointment(monday.plusDays(dayIndex), LocalTime.of(11, 0)));
-                }
+                appointments.add(appointment(monday.plusDays(dayIndex), LocalTime.of(11, 0)));
             }
             created.addAll(appointments);
             days.add(new Day(monday.plusDays(dayIndex), "Dia " + dayIndex, appointments));
@@ -51,14 +49,12 @@ class CalendarWeekViewTest {
         assertThat(view.rows().stream().flatMap(row -> row.cells().stream())
                 .flatMap(cell -> cell.appointments().stream()).count()).isEqualTo(26);
         assertThat(view.rows().get(0).cells().get(0).appointments()).hasSize(2);
-        assertThat(view.rows().stream().filter(row -> row.time().equals(LocalTime.of(10, 0)))
-                .findFirst().orElseThrow().cells()).allSatisfy(cell -> {
-                    if (cell.appointments().isEmpty()) {
-                        assertThat(cell.appointments()).isEmpty();
-                    } else {
-                        assertThat(cell.appointments()).hasSize(1);
-                    }
-                });
+        CalendarWeekView.Row tenOClock = view.rows().stream()
+                .filter(row -> row.time().equals(LocalTime.of(10, 0))).findFirst().orElseThrow();
+        assertThat(tenOClock.cells()).hasSize(7).allSatisfy(cell ->
+                assertThat(cell.appointments()).hasSize(1));
+        assertThat(tenOClock.cells().stream().map(cell -> cell.appointments().get(0).getStartAt().toLocalDate()))
+                .containsExactlyElementsOf(days.stream().map(Day::date).toList());
     }
 
     private Appointment appointment(LocalDate date, LocalTime time) {
