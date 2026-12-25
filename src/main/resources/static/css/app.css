@@ -3376,7 +3376,6 @@ input[type="checkbox"], input[type="radio"] {
 
 /* Compact navigation for the shared authenticated panel shell. */
 .admin-page .panel-menu-disclosure > summary { display: none; }
-.admin-page .panel-menu-disclosure:not([open]) > .panel-secondary-nav { display: grid; }
 
 @media (max-width: 900px) {
   .admin-page .admin-sidebar { padding: .5rem .75rem; gap: .35rem; }
@@ -3385,7 +3384,6 @@ input[type="checkbox"], input[type="radio"] {
     padding: .5rem .75rem; border: 1px solid rgba(255,255,255,.45);
     border-radius: .5rem; color: #fff; cursor: pointer; font-weight: 600;
   }
-  .admin-page .panel-menu-disclosure:not([open]) > .panel-secondary-nav { display: none; }
   .admin-page .panel-menu-disclosure[open] { padding-bottom: .25rem; }
   .admin-page .side-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; }
   .admin-page .side-nav a { min-height: 44px; padding: .45rem .55rem; }

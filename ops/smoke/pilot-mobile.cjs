@@ -225,10 +225,15 @@ async function run() {
         await clickNav(noJsPage, noJsPage.getByRole('button', { name: 'Entrar', exact: true }), /\/panel(?:\?|$)/);
         const noJsMenuSummary = noJsPage.locator('.panel-menu-disclosure > summary');
         assert.equal(await noJsMenuSummary.isVisible(), true, 'Disclosure is visible without JavaScript');
+        assert.equal(await noJsPage.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
+            'Secondary destinations stay accessible without JavaScript');
         await noJsMenuSummary.focus();
         await noJsPage.keyboard.press('Enter');
+        assert.equal(await noJsPage.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), false,
+            'Native disclosure closes with keyboard when JavaScript is disabled');
+        await noJsPage.keyboard.press('Enter');
         assert.equal(await noJsPage.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
-            'Native disclosure stays keyboard-accessible with JavaScript disabled');
+            'Native disclosure reopens with keyboard when JavaScript is disabled');
         await noJsContext.close();
         for (const width of [320, 390]) {
             await page.setViewportSize({ width, height: 844 });

@@ -15,7 +15,7 @@
     <a th:href="@{/panel/agenda}" th:classappend="${activePage == 'agenda' ? ' active' : ''}" th:aria-current="${activePage == 'agenda' ? 'page' : null}">Agenda</a>
   </nav>
 
-  <details class="panel-menu-disclosure">
+  <details class="panel-menu-disclosure" open>
     <summary aria-label="Abrir outras áreas do painel">Mais áreas <span aria-hidden="true">⌄</span></summary>
     <nav class="side-nav panel-secondary-nav" aria-label="Outras áreas do painel">
     <a th:href="@{/panel/appointments}" th:classappend="${activePage == 'appointments' ? ' active' : ''}" th:aria-current="${activePage == 'appointments' ? 'page' : null}">Agendamentos</a>
@@ -38,6 +38,7 @@
       <button class="btn danger-outline full" type="submit">Sair</button>
     </form>
   </div>
+  <script defer th:src="@{/js/panel-navigation.js}"></script>
 </aside>
 
 <div th:fragment="flash">
