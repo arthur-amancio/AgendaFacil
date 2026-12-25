@@ -146,6 +146,16 @@ async function run() {
         }
         await page.setViewportSize({ width: 390, height: 844 });
         await noOverflow(page, 'public hero after returning to 390px');
+        phase = 'public chooser with multiple professionals';
+        const multiService = page.locator('.service-choice').filter({ hasText: 'Atendimento Completo' });
+        await clickNav(page, multiService, /\/profissionais$/);
+        assert.equal(await page.locator('.professional-choice').count(), 2);
+        assert.equal(await page.locator('.stepper-mobile-summary strong').innerText(), 'Profissional');
+        await clickNav(page, page.locator('.professional-choice').first(), /\/horarios(?:\?|$)/);
+        assert.equal(await page.locator('.stepper-mobile-summary strong').innerText(), 'Data e horário');
+        await clickNav(page, page.getByRole('link', { name: /Trocar profissional/ }), /\/profissionais$/);
+        assert.equal(await page.locator('.professional-choice').count(), 2);
+        await clickNav(page, page.getByRole('link', { name: /Voltar para serviços/ }), /\/agenda\/agenda-demo$/);
         // V5 provides exactly one professional for Atendimento Rápido.
         const service = page.locator('.service-choice').filter({ hasText: 'Atendimento Rápido' });
         assert.equal(await service.count(), 1, 'Seed must expose the exclusive service');
@@ -259,6 +269,10 @@ async function run() {
         const publicNoJs = await publicNoJsContext.newPage();
         await publicNoJs.goto(new URL('/agenda/agenda-demo', base).href);
         await clickNav(publicNoJs, publicNoJs.locator('.service-choice').filter({ hasText: 'Atendimento Rápido' }), /\/horarios(?:\?|$)/);
+        const nativeQuickDate = publicNoJs.locator('[data-quick-date="' + tomorrow + '"]');
+        await clickNav(publicNoJs, nativeQuickDate, dayUrl(tomorrow));
+        assert.equal(await publicNoJs.locator('#booking-date').inputValue(), brazilianDate(tomorrow));
+        assert.equal(await nativeQuickDate.getAttribute('aria-current'), 'date');
         await publicNoJs.locator('#booking-date').fill(brazilianDate(chosenDate));
         await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Ver horários desta data' }), otherDateUrl(chosenDate));
         assert.equal(await publicNoJs.locator('#booking-date').inputValue(), brazilianDate(chosenDate));
@@ -852,6 +866,25 @@ async function run() {
         filtered.searchParams.set('date', chosenDate);
         await page.goto(filtered.href);
         assert.ok(await page.getByRole('row').filter({ hasText: midnightTitle }).isVisible());
+        phase = 'public empty professional chooser';
+        await page.goto(new URL('/panel/services', base).href);
+        await page.getByRole('button', { name: 'Novo serviço', exact: true }).click();
+        const zeroFixture = page.locator('#newService form.admin-form');
+        const zeroName = 'Serviço sem profissional ' + suffix;
+        await zeroFixture.locator('[name=name]').fill(zeroName);
+        await zeroFixture.locator('[name=durationMinutes]').fill('30');
+        const [createdService] = await Promise.all([
+            page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname === '/panel/services'),
+            zeroFixture.getByRole('button', { name: 'Salvar serviço' }).click()
+        ]);
+        assert.equal(createdService.status(), 302);
+        await page.getByRole('row').filter({ hasText: zeroName }).waitFor();
+        await page.goto(new URL('/agenda/agenda-demo', base).href);
+        await clickNav(page, page.locator('.service-choice').filter({ hasText: zeroName }), /\/profissionais$/);
+        assert.ok(await page.getByText('Nenhum profissional disponível', { exact: true }).isVisible());
+        assert.equal(await page.locator('.professional-choice').count(), 0);
+        await noOverflow(page, phase);
+        await captureEvidence(page, 'public-no-professionals');
         console.log('Pilot mobile smoke passed: public slots 320/390/1440, public edit/receipt, daily detail, manual booking, copy slots, time blocks and disabled Pix.');
     } catch (error) {
         if (page && process.env.SMOKE_ARTIFACT_DIR) {

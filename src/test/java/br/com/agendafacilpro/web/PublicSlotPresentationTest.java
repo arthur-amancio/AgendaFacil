@@ -103,6 +103,8 @@ class PublicSlotPresentationTest {
         model.addAttribute("activeProfessionals", List.of(professional));
         model.addAttribute("activeServices", List.of(service));
         model.addAttribute("selectedDate", DATE);
+        model.addAttribute("dateError", false);
+        model.addAttribute("dateInput", "07/01/2030");
         model.addAttribute("selectedTime", LocalTime.of(9, 0));
         model.addAttribute("todayDate", DATE);
         model.addAttribute("next7Date", DATE.plusDays(6));
@@ -169,18 +171,39 @@ class PublicSlotPresentationTest {
     void quickDatesUsePortugueseLabelsAndRealGetLinksWithSeparateTodayAndSelectedStates() throws Exception {
         model.addAttribute("slots", List.of(slot(10, 0, true)));
         model.addAttribute("selectedDate", DATE.plusDays(1));
+        model.addAttribute("dateInput", "08/01/2030");
         model.addAttribute("slotSuggestions", List.of("Consulte outro horário"));
         String html = render("public/slots");
         assertThat(html).contains("segunda-feira, 07/01/2030, hoje", "terça-feira, 08/01/2030, selecionada",
                 "href=\"/agenda/agenda-demo/servicos/2/profissionais/3/horarios?date=2030-01-08#horarios-disponiveis\"",
                 "aria-current=\"date\"", "data-quick-date=\"2030-01-13\"",
-                "type=\"date\"", "id=\"booking-date-format\"",
+                "type=\"text\"", "name=\"dateBr\"", "value=\"08/01/2030\"", "id=\"booking-date-format\"",
                 "id=\"horarios-disponiveis\" tabindex=\"-1\"");
         assertThat(html.split("data-quick-date=", -1)).hasSize(8);
         assertThat(html.indexOf("id=\"horarios-disponiveis\"")).isLessThan(html.indexOf("Consulte outro horário"));
         model.addAttribute("selectedDate", DATE.plusDays(11));
-        assertThat(render("public/slots")).contains("18/01/2030", "value=\"2030-01-18\"")
+        model.addAttribute("dateInput", "18/01/2030");
+        assertThat(render("public/slots")).contains("18/01/2030", "value=\"18/01/2030\"")
                 .doesNotContain("aria-current=\"date\"");
+    }
+
+    @Test
+    void legacyModelsWithoutDateErrorOrDateInputStillRenderCalendar() throws Exception {
+        model.remove("dateError");
+        model.remove("dateInput");
+        model.addAttribute("slots", List.of(slot(10, 0, true)));
+        assertThat(render("public/slots")).contains("value=\"07/01/2030\"", "aria-current=\"date\"", "Escolher horário 10:00")
+                .doesNotContain("Data inválida");
+    }
+
+    @Test
+    void invalidBrazilianDateRendersCorrectionWithoutMisleadingSelectedDateOrBookingLinks() throws Exception {
+        var response = new MockHttpServletResponse();
+        assertThat(controller.slotsBrazilian("agenda-demo", 2L, 3L, "31/02/2030", null, model, response))
+                .isEqualTo("public/slots");
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(render("public/slots")).contains("Data inválida", "value=\"31/02/2030\"", "aria-invalid=\"true\"")
+                .doesNotContain("aria-current=\"date\"", "Disponibilidade para", "Nenhum horário livre", "Sem atendimento nesta data", "/dados?");
     }
 
     private AppointmentService.Slot slot(int hour, int minute, boolean available) {
