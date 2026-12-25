@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 
 import java.time.LocalDateTime;
 
@@ -60,6 +61,18 @@ class BookingGuardServiceSettingsTest {
 
         assertThat(decision.allowed()).isFalse();
         verify(attempts).save(any(BookingAttempt.class));
+    }
+
+    @Test
+    void unknownIpStillEnforcesPhoneLimitWithoutQueryingOrPersistingIp() {
+        settingsService.settings.setMaxAttemptsPerPhoneHour(1);
+        BookingGuardService.Decision decision = service.check(establishment, "17988887777", "127.0.0.1", "", false);
+
+        assertThat(decision.allowed()).isTrue();
+        verify(attempts, never()).countByEstablishmentIdAndIpAddressAndCreatedAtAfter(eq(1L), any(), any());
+        org.mockito.ArgumentCaptor<BookingAttempt> saved = org.mockito.ArgumentCaptor.forClass(BookingAttempt.class);
+        verify(attempts).save(saved.capture());
+        assertThat(saved.getValue().getIpAddress()).isNull();
     }
 
     private static class FakeSettingsService extends EstablishmentSettingsService {
