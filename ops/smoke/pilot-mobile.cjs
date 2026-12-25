@@ -634,62 +634,7 @@ async function run() {
             assert.ok(await disclosure.locator('.slot.off').count() >= 3);
             assert.equal(await page.locator('a.slot.available').count(), availableBefore);
             assert.ok(await disclosure.getByRole('group', {
-                name: new RegExp('^Horário ' + blockStart + ' até .*: Horário bloqueado pelo estabelecimento
-        const [rejected] = await Promise.all([
-            stale.waitForResponse((res) => res.request().method() === 'POST'
-                && new URL(res.url()).pathname.endsWith('/confirmar')),
-            stale.getByRole('button', { name: 'Confirmar agendamento' }).click()
-        ]);
-        assert.equal(rejected.status(), 400);
-        await stale.getByRole('alert').filter({ hasText: 'Esse horário não está disponível para este serviço.' }).waitFor();
-        assert.equal(await stale.locator('#customer-name').inputValue(), 'Cliente bloqueio ' + suffix);
-        await stale.close();
-        phase = 'time block rejects manual booking';
-        await page.goto(daily.href);
-        await clickNav(page, page.getByRole('link', { name: 'Novo agendamento' }), /\/panel\/appointments\/new/);
-        const blockedManual = page.locator('form.admin-form');
-        await blockedManual.locator('[name=customerName]').fill('Balcão bloqueado ' + suffix);
-        await blockedManual.locator('[name=customerPhone]').fill(contact);
-        await blockedManual.locator('[name=serviceId]').selectOption(serviceId);
-        await blockedManual.locator('[name=professionalId]').selectOption(professionalId);
-        await blockedManual.locator('[name=time]').fill(blockStart);
-        await blockedManual.getByRole('button', { name: 'Confirmar agendamento' }).click();
-        await page.getByRole('alert').filter({ hasText: 'Esse horário não está disponível para este serviço.' }).waitFor();
-
-        phase = 'time block crosses midnight';
-        await page.goto(daily.href);
-        await clickNav(page, page.getByRole('link', { name: 'Bloquear horário' }), /\/panel\/time-blocks/);
-        const midnightTitle = 'Bloqueio de virada ' + suffix;
-        await blockForm.locator('[name=title]').fill(midnightTitle);
-        await blockForm.locator('[name=startAt]').fill(nextDate(chosenDate, -1) + 'T23:30');
-        await blockForm.locator('[name=endAt]').fill(chosenDate + 'T00:30');
-        await blockForm.getByRole('button', { name: 'Criar bloqueio' }).click();
-        await page.getByText('Bloqueio criado com sucesso.').waitFor();
-        const filtered = new URL('/panel/time-blocks', base);
-        filtered.searchParams.set('date', chosenDate);
-        await page.goto(filtered.href);
-        assert.ok(await page.getByRole('row').filter({ hasText: midnightTitle }).isVisible());
-        console.log('Pilot mobile smoke passed: public slots 320/390/1440, public edit/receipt, daily detail, manual booking, copy slots, time blocks and disabled Pix.');
-    } catch (error) {
-        if (page && process.env.SMOKE_ARTIFACT_DIR) {
-            try {
-                await fs.mkdir(process.env.SMOKE_ARTIFACT_DIR, { recursive: true });
-                await page.screenshot({ path: path.join(process.env.SMOKE_ARTIFACT_DIR, 'pilot-mobile-error.png') });
-            } catch (artifactError) {
-                console.error('Could not save screenshot:', artifactError.message);
-            }
-        }
-        throw new Error('Pilot mobile smoke failed at ' + phase + ': ' + error.message);
-    } finally {
-        await browser.close();
-    }
-}
-
-run().catch((error) => {
-    console.error(error.message);
-    process.exitCode = 1;
-});
-)
+                name: new RegExp('^Horário ' + blockStart + ' até .*: Horário bloqueado pelo estabelecimento$')
             }).isVisible());
             await noOverflow(page, 'occupied public disclosure at ' + width + 'px');
             await captureEvidence(page, 'public-occupied-disclosure-' + width);
