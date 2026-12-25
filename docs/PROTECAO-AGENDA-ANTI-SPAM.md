@@ -31,6 +31,8 @@ Não confundir uma pessoa ter preenchido um número de telefone, uma verificaç�
 
 #### Proteção de capacidade
 
+No modo protegido do piloto, **todo pedido público sem comprovação de posse do contato no contexto da reserva** deve depender de aprovação do barbeiro e estar sujeito à capacidade de pendências, inclusive quando o número informado pertence a um contato já cadastrado. A criação manual por operador autorizado fica fora da cota de solicitações públicas, mas mantém as validações de disponibilidade, permissões e auditoria. Uma vez integrada a confirmação de contato, o fluxo de maior confiança só pode aceitar a comprovação válida no contexto desta reserva; nenhum número digitado nem cadastro anterior substitui essa comprovação.
+
 Proposta a discutir: estabelecer uma quantidade máxima de **minutos simultaneamente retidos por solicitações não verificadas/pendentes**, por profissional e dia, considerando a duração de cada serviço. O limite precisa preservar espaço para confirmados e atendimento legítimo, mesmo em dias de poucos horários. Uma fração pequena da capacidade livre anterior à inclusão de pendências (por exemplo, 20–25%) pode ser cenário de estudo do piloto, **não configuração aprovada**. O percentual, limites mínimos/máximos, janela de expiração e exceções devem ser definidos com o barbeiro, considerando capacidade real e tempo de resposta.
 
 Quando a capacidade de pendências atingir o limite, não ocupar mais horários. Oferecer o contato manual pelo WhatsApp; se for aprovada uma fila de interesse, ela precisa ter tamanho e prazo limitados e informar que não garante a vaga. Uma solicitação sem retenção não pode ser apresentada como agendamento confirmado. A aprovação deve revalidar a disponibilidade no mesmo fluxo transacional, sem sobreposição.
@@ -74,6 +76,7 @@ Em ambiente isolado, com horários, barbearias e contatos inteiramente fictício
 - [ ] Pedidos concorrentes não ultrapassam a capacidade aprovada e não deslocam agendamentos confirmados.
 - [ ] Recusa, cancelamento e expiração devolvem os minutos correspondentes à disponibilidade.
 - [ ] Reenvio e duplo toque não criam duplicatas; tentativas relevantes continuam sujeitas aos limites consistentes.
+- [ ] Pedidos públicos sem comprovação de posse do contato, inclusive de contatos já cadastrados, passam pela aprovação e pela capacidade de pendências; reservas manuais autorizadas não sofrem a cota pública nem dispensam a validação de disponibilidade.
 - [ ] As regras mantêm isolamento entre estabelecimentos.
 - [ ] Clientes legítimos de uma rede ou telefone compartilhado podem usar o fluxo ou atendimento manual.
 - [ ] O barbeiro consegue consultar, confirmar, recusar, incluir manualmente e pausar entrada pública sem perder atendimentos.
