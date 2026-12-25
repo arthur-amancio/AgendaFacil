@@ -52,41 +52,55 @@
         <span><span th:text="${professional.name}">Profissional</span> · <span th:text="|${service.durationMinutes} min|">60 min</span></span>
       </div>
 
-      <section class="date-picker-panel" aria-labelledby="date-picker-title">
+      <section class="date-picker-panel" aria-labelledby="date-picker-title"
+               th:with="weekdays=${ {'segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado','domingo'} }, shortDays=${ {'Seg','Ter','Qua','Qui','Sex','Sáb','Dom'} }">
         <div class="date-picker-copy">
           <span class="step-number" aria-hidden="true">3</span>
           <div>
-            <h2 id="date-picker-title">Data do atendimento</h2>
-            <p>Selecionada: <strong th:text="${#temporals.format(selectedDate,'dd/MM/yyyy')}">24/06/2026</strong></p>
+            <h2 id="date-picker-title" tabindex="-1">Data do atendimento</h2>
+            <p>Selecionada: <strong th:text="|${weekdays[selectedDate.dayOfWeek.value - 1]}, ${#temporals.format(selectedDate,'dd/MM/yyyy')}|">segunda-feira, 24/06/2026</strong></p>
           </div>
         </div>
-        <form method="get" class="date-line" th:action="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id})}">
-          <label for="booking-date">Escolha outro dia
-            <input id="booking-date" type="date" name="date" th:value="${selectedDate}" required>
+
+        <nav class="quick-dates" aria-label="Próximos sete dias">
+          <ul>
+            <li th:each="offset : ${#numbers.sequence(0,6)}" th:with="day=${todayDate.plusDays(offset)}">
+              <a class="quick-date"
+                 th:classappend="${(day == selectedDate ? ' is-selected' : '') + (day == todayDate ? ' is-today' : '')}"
+                 th:aria-current="${day == selectedDate ? 'date' : null}"
+                 th:attr="data-quick-date=${day}"
+                 th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id},date=${day})} + '#horarios-disponiveis'"
+                 th:aria-label="|${weekdays[day.dayOfWeek.value - 1]}, ${#temporals.format(day,'dd/MM/yyyy')}${day == todayDate ? ', hoje' : ''}${day == selectedDate ? ', selecionada' : ''}|">
+                <span th:text="${shortDays[day.dayOfWeek.value - 1]}">Seg</span>
+                <strong th:text="${#temporals.format(day,'dd/MM')}">24/06</strong>
+                <small th:if="${day == todayDate or day == selectedDate}" th:text="${day == todayDate ? (day == selectedDate ? 'Hoje ✓' : 'Hoje') : 'Escolhida'}">Hoje</small>
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <form method="get" class="date-line" th:action="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id})} + '#horarios-disponiveis'">
+          <label for="booking-date">Outra data
+            <input id="booking-date" type="date" name="date" th:value="${selectedDate}" required aria-describedby="booking-date-format">
+            <small id="booking-date-format">O formato deste campo segue o aparelho.</small>
           </label>
           <button class="btn secondary" type="submit">Ver horários desta data</button>
         </form>
       </section>
 
-      <div class="slot-suggestions" th:if="${slotSuggestions != null and not #lists.isEmpty(slotSuggestions)}" role="status" aria-live="polite">
-        <div>
-          <span class="eyebrow">Sugestões</span>
-          <p>Alguns horários não estão disponíveis. Tente uma destas alternativas:</p>
-        </div>
-        <ul>
-          <li th:each="suggestion : ${slotSuggestions}" th:text="${suggestion}">Tente outro horário próximo.</li>
-        </ul>
-      </div>
-
       <div class="slots-heading">
         <div>
           <span class="step-number" aria-hidden="true">4</span>
           <div>
-            <h2>Horários</h2>
+            <h2 id="horarios-disponiveis" tabindex="-1">Horários</h2>
             <p th:text="|Disponibilidade para ${#temporals.format(selectedDate,'dd/MM/yyyy')}|">Disponibilidade para 24/06/2026</p>
+            <a class="change-date" href="#date-picker-title">Trocar data</a>
           </div>
         </div>
-        <span class="availability-key"><span aria-hidden="true"></span> Disponível para seleção</span>
+        <div class="availability-legend" aria-label="Legenda dos horários">
+          <span class="availability-key"><span aria-hidden="true"></span> Disponível</span>
+          <span class="availability-key availability-key-off"><span aria-hidden="true"></span> Não disponível</span>
+        </div>
       </div>
 
       <div class="empty-state public-empty-state" th:if="${closedDay}" role="status">
@@ -121,6 +135,17 @@
           </div>
         </section>
       </th:block>
+
+      <div class="slot-suggestions" th:if="${slotSuggestions != null and not #lists.isEmpty(slotSuggestions)}" role="status" aria-live="polite">
+        <div>
+          <span class="eyebrow">Sugestões</span>
+          <p>Alguns horários não estão disponíveis. Tente uma destas alternativas:</p>
+        </div>
+        <ul>
+          <li th:each="suggestion : ${slotSuggestions}" th:text="${suggestion}">Tente outro horário próximo.</li>
+        </ul>
+      </div>
+
     </section>
   </div>
 </main>

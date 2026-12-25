@@ -96,14 +96,47 @@ async function run() {
         const professionalId = slotsUrl.pathname.match(/profissionais\/(\d+)/)[1];
         assert.equal(await page.locator('.professional-choice').count(), 0);
         const today = await page.locator('#booking-date').inputValue();
+        assert.equal(await page.locator('.quick-date').count(), 7);
+        assert.equal(await page.locator('[data-quick-date="' + today + '"]').getAttribute('aria-current'), 'date');
+        assert.ok((await page.locator('[data-quick-date="' + today + '"]').innerText()).includes('Hoje'));
+        assert.match(await page.locator('[data-quick-date="' + today + '"] strong').innerText(), /^\d{2}\/\d{2}$/);
+        const tomorrow = nextDate(today, 1);
+        const distantDate = nextDate(today, 8);
+        const dayUrl = (date) => {
+            const url = new URL(slotsUrl);
+            url.searchParams.set('date', date);
+            url.hash = 'horarios-disponiveis';
+            return url.href;
+        };
+        async function chooseQuickDate(date) {
+            await clickNav(page, page.locator('[data-quick-date="' + date + '"]'), dayUrl(date));
+            assert.equal(await page.locator('#booking-date').inputValue(), date);
+            assert.equal(await page.locator('[data-quick-date="' + date + '"]').getAttribute('aria-current'), 'date');
+            assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
+            await page.waitForFunction(() => {
+                const target = document.querySelector('#horarios-disponiveis');
+                const rect = target.getBoundingClientRect();
+                return rect.top >= -1 && rect.top < innerHeight;
+            });
+        }
+        async function chooseOtherDate(date) {
+            await page.locator('#booking-date').fill(date);
+            await clickNav(page, page.getByRole('button', { name: 'Ver horários desta data' }), dayUrl(date));
+            assert.equal(await page.locator('#booking-date').inputValue(), date);
+            assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
+        }
+        await chooseQuickDate(tomorrow);
+        assert.equal(await page.locator('[data-quick-date="' + today + '"]').getAttribute('aria-current'), null);
+        await chooseOtherDate(distantDate);
+        assert.equal(await page.locator('.quick-date[aria-current="date"]').count(), 0);
+
         let chosenDate;
         let times;
-        // Choose a future day based on the server date, not the runner timezone.
+        // Choose a future day based on server date; exercise real links and GET form.
         for (let offset = 1; offset <= 9; offset++) {
             chosenDate = nextDate(today, offset);
-            const candidate = new URL(slotsUrl);
-            candidate.searchParams.set('date', chosenDate);
-            await page.goto(candidate.href);
+            if (offset <= 6) await chooseQuickDate(chosenDate);
+            else await chooseOtherDate(chosenDate);
             times = await page.locator('a.slot.available').evaluateAll((links) => links.map((link) =>
                 new URL(link.href).searchParams.get('time')));
             if (times.length >= 5) break;
@@ -122,6 +155,7 @@ async function run() {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
             await noOverflow(page, 'public slots at ' + width + 'px');
             assert.equal(await page.locator('#booking-date').inputValue(), chosenDate);
+            assert.equal(await page.locator('.quick-date').count(), 7);
             assert.equal(await availableLinks.count(), times.length);
             await captureEvidence(page, 'public-slots-' + width);
         }

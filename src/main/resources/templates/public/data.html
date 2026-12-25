@@ -23,7 +23,7 @@
     </ol>
   </nav>
 
-  <a class="back" th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id},date=${selectedDate})}">← Trocar horário</a>
+  <a class="back" th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id},date=${selectedDate})} + '#horarios-disponiveis'">← Trocar horário</a>
 
   <section class="card booking-main-card" aria-labelledby="customer-data-title">
     <span class="eyebrow">Etapa 5 de 6</span>
