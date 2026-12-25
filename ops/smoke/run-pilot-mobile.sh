@@ -47,6 +47,14 @@ for _ in {1..60}; do
 done
 curl -fsS --max-time 2 "$base_url/agenda/agenda-demo" >/dev/null
 
+# Serviço sem relação profissional: fixture da tela pública apenas no banco Docker descartável,
+# inserida após Flyway/seed. Não usa endpoint administrativo nem dados reais.
+docker exec -i "$container_id" psql -v ON_ERROR_STOP=1 -U smoke_user -d smoke_agenda <<'SQL'
+INSERT INTO service_items (establishment_id, name, description, duration_minutes, price, active, sort_order)
+SELECT id, 'Serviço sem profissional (smoke)', 'Fixture isolada', 30, 60.00, true, 9999
+FROM establishments WHERE slug = 'agenda-demo';
+SQL
+
 # A conta de demo só é ativada nestes perfis, no contêiner descartável.
 export SMOKE_BASE_URL="$base_url"
 export SMOKE_USER_EMAIL=admin@demo.local

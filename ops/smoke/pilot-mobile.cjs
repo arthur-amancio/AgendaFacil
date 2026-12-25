@@ -19,6 +19,7 @@ assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
 assert.equal(email, 'admin@demo.local', 'Use only the seeded demo admin');
 const suffix = String(Date.now()).slice(-7);
 const contact = '1198' + suffix;
+const formattedContact = '(' + contact.slice(0, 2) + ') ' + contact.slice(2, -4) + '-' + contact.slice(-4);
 const originalName = 'Teste Inicial ' + suffix;
 const publicName = 'Teste Público - Cliente de demonstração com sobrenome extenso ' + suffix;
 const manualName = 'Atendimento no balcão com nome comprido ' + suffix;
@@ -138,10 +139,31 @@ async function run() {
             }, width <= 700);
             assert.ok(minimumContrast >= 4.5, 'Hero text contrast at ' + width + 'px: ' + minimumContrast);
             console.log('Hero worst-case contrast at ' + width + 'px: ' + minimumContrast.toFixed(2));
+            const firstCta = await page.locator('.service-choice .choice-action').first().boundingBox();
+            console.log('First service action bottom at ' + width + 'px: ' + (firstCta.y + firstCta.height));
+            if (width <= 390) assert.ok(firstCta.y + firstCta.height <= 844, 'First service action fits in mobile viewport');
             await captureEvidence(page, 'public-hero-' + width);
         }
         await page.setViewportSize({ width: 390, height: 844 });
         await noOverflow(page, 'public hero after returning to 390px');
+        phase = 'public chooser with multiple professionals';
+        const multiService = page.locator('.service-choice').filter({ hasText: 'Atendimento Completo' });
+        await clickNav(page, multiService, /\/profissionais$/);
+        assert.equal(await page.locator('.professional-choice').count(), 2);
+        assert.equal(await page.locator('.stepper-mobile-summary strong').innerText(), 'Profissional');
+        await clickNav(page, page.locator('.professional-choice').first(), /\/horarios(?:\?|$)/);
+        assert.equal(await page.locator('.stepper-mobile-summary strong').innerText(), 'Data e horário');
+        await clickNav(page, page.getByRole('link', { name: /Trocar profissional/ }), /\/profissionais$/);
+        assert.equal(await page.locator('.professional-choice').count(), 2);
+        await clickNav(page, page.getByRole('link', { name: /Voltar para serviços/ }), /\/agenda\/agenda-demo$/);
+        phase = 'public empty professional chooser';
+        const zeroService = page.locator('.service-choice').filter({ hasText: 'Serviço sem profissional (smoke)' });
+        await clickNav(page, zeroService, /\/profissionais$/);
+        assert.ok(await page.getByText('Nenhum profissional disponível', { exact: true }).isVisible());
+        assert.equal(await page.locator('.professional-choice').count(), 0);
+        await noOverflow(page, phase);
+        await captureEvidence(page, 'public-no-professionals');
+        await clickNav(page, page.getByRole('link', { name: /Voltar para serviços/ }), /\/agenda\/agenda-demo$/);
         // V5 provides exactly one professional for Atendimento Rápido.
         const service = page.locator('.service-choice').filter({ hasText: 'Atendimento Rápido' });
         assert.equal(await service.count(), 1, 'Seed must expose the exclusive service');
@@ -151,7 +173,10 @@ async function run() {
         const slotsUrl = new URL(page.url());
         const professionalId = slotsUrl.pathname.match(/profissionais\/(\d+)/)[1];
         assert.equal(await page.locator('.professional-choice').count(), 0);
-        const today = await page.locator('#booking-date').inputValue();
+        const today = await page.locator('.quick-date.is-today').getAttribute('data-quick-date');
+        assert.equal(await page.locator('#booking-date').inputValue(), brazilianDate(today));
+        assert.equal(await page.locator('.stepper-mobile-summary strong').innerText(), 'Data e horário');
+        assert.doesNotMatch(await page.locator('.booking-stepper').innerText(), /Etapas? \d/);
         assert.equal(await page.locator('.quick-date').count(), 7);
         assert.equal(await page.locator('[data-quick-date="' + today + '"]').getAttribute('aria-current'), 'date');
         assert.ok((await page.locator('[data-quick-date="' + today + '"]').innerText()).includes('Hoje'));
@@ -161,6 +186,12 @@ async function run() {
         const dayUrl = (date) => {
             const url = new URL(slotsUrl);
             url.searchParams.set('date', date);
+            url.hash = 'horarios-disponiveis';
+            return url.href;
+        };
+        const otherDateUrl = (date) => {
+            const url = new URL(slotsUrl);
+            url.searchParams.set('dateBr', brazilianDate(date));
             url.hash = 'horarios-disponiveis';
             return url.href;
         };
@@ -183,15 +214,18 @@ async function run() {
         }
         async function chooseQuickDate(date) {
             await clickNav(page, page.locator('[data-quick-date="' + date + '"]'), dayUrl(date));
-            assert.equal(await page.locator('#booking-date').inputValue(), date);
+            assert.equal(await page.locator('#booking-date').inputValue(), brazilianDate(date));
             assert.equal(await page.locator('[data-quick-date="' + date + '"]').getAttribute('aria-current'), 'date');
             assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
             await assertSlotsInView(page);
         }
         async function chooseOtherDate(date) {
-            await page.locator('#booking-date').fill(date);
-            await clickNav(page, page.getByRole('button', { name: 'Ver horários desta data' }), dayUrl(date));
-            assert.equal(await page.locator('#booking-date').inputValue(), date);
+            const field = page.locator('#booking-date');
+            await field.fill(brazilianDate(date));
+            assert.equal(await field.inputValue(), brazilianDate(date), 'Typed date is retained before submission');
+            assert.equal(await field.evaluate(input => input.checkValidity()), true, 'Valid date passes browser validation');
+            await clickNav(page, page.getByRole('button', { name: 'Ver horários desta data' }), otherDateUrl(date));
+            assert.equal(await page.locator('#booking-date').inputValue(), brazilianDate(date));
             assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
             await assertSlotsInView(page);
         }
@@ -214,6 +248,23 @@ async function run() {
             const rect = document.getElementById('date-picker-title').getBoundingClientRect();
             return rect.top >= -1 && rect.bottom <= innerHeight;
         });
+        // Browser posts a syntactically valid but impossible date; no available links are shown.
+        await page.locator('#booking-date').fill('31/02/2030');
+        const invalidDateResponse = page.waitForResponse(response => response.url().includes('dateBr=31%2F02%2F2030'));
+        await page.getByRole('button', { name: 'Ver horários desta data' }).click();
+        assert.equal((await invalidDateResponse).status(), 400);
+        await page.getByRole('alert').filter({ hasText: 'Data inválida' }).waitFor({ state: 'visible' });
+        assert.equal(await page.locator('a.slot.available').count(), 0);
+        assert.equal(await page.locator('#booking-date').getAttribute('aria-invalid'), 'true');
+        await assertSlotsInView(page);
+        const correctionField = page.locator('#booking-date');
+        await correctionField.focus();
+        await page.evaluate(async () => {
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
+        assert.equal(await correctionField.evaluate(input => input === document.activeElement), true,
+            'Delayed fragment focus never interrupts date correction');
         await chooseOtherDate(distantDate);
         assert.equal(await page.locator('.quick-date[aria-current="date"]').count(), 0);
 
@@ -238,12 +289,13 @@ async function run() {
         const publicNoJs = await publicNoJsContext.newPage();
         await publicNoJs.goto(new URL('/agenda/agenda-demo', base).href);
         await clickNav(publicNoJs, publicNoJs.locator('.service-choice').filter({ hasText: 'Atendimento Rápido' }), /\/horarios(?:\?|$)/);
-        const noJsQuick = publicNoJs.locator('[data-quick-date="' + chosenDate + '"]');
-        if (await noJsQuick.count()) await clickNav(publicNoJs, noJsQuick, dayUrl(chosenDate));
-        else {
-            await publicNoJs.locator('#booking-date').fill(chosenDate);
-            await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Ver horários desta data' }), dayUrl(chosenDate));
-        }
+        const nativeQuickDate = publicNoJs.locator('[data-quick-date="' + tomorrow + '"]');
+        await clickNav(publicNoJs, nativeQuickDate, dayUrl(tomorrow));
+        assert.equal(await publicNoJs.locator('#booking-date').inputValue(), brazilianDate(tomorrow));
+        assert.equal(await nativeQuickDate.getAttribute('aria-current'), 'date');
+        await publicNoJs.locator('#booking-date').fill(brazilianDate(chosenDate));
+        await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Ver horários desta data' }), otherDateUrl(chosenDate));
+        assert.equal(await publicNoJs.locator('#booking-date').inputValue(), brazilianDate(chosenDate));
         assert.equal(new URL(publicNoJs.url()).hash, '#horarios-disponiveis');
         await publicNoJs.waitForLoadState('load');
         const nativeHeading = publicNoJs.locator('#horarios-disponiveis');
@@ -269,7 +321,8 @@ async function run() {
         await publicNoJs.locator('#customer-phone').fill(contact);
         await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
         assert.ok(await publicNoJs.getByText(originalName, { exact: true }).isVisible());
-        assert.ok(await publicNoJs.getByText(contact, { exact: true }).isVisible());
+        assert.ok(await publicNoJs.getByText(formattedContact, { exact: true }).isVisible());
+        assert.equal(await publicNoJs.locator('input[name=customerPhone]').inputValue(), contact);
         await noOverflow(publicNoJs, 'public review without JS');
         mobilePage(publicNoJs, 'public review without JS');
         await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
@@ -292,7 +345,7 @@ async function run() {
             await page.reload({ waitUntil: 'load' });
             await assertSlotsInView(page);
             await noOverflow(page, 'public slots at ' + width + 'px');
-            assert.equal(await page.locator('#booking-date').inputValue(), chosenDate);
+            assert.equal(await page.locator('#booking-date').inputValue(), brazilianDate(chosenDate));
             assert.equal(await page.locator('.quick-date').count(), 7);
             assert.equal(await availableLinks.count(), times.length);
             await captureVisibleSlots(page, 'public-slots-position-' + width);
@@ -375,7 +428,11 @@ async function run() {
         await checkCompactSummary(page, 'public-data-compact', 'Revisar agendamento',
             ['Serviço', 'Duração', 'Profissional', 'Data', 'Horário']);
         await page.locator('#customer-name').fill(originalName);
-        await page.locator('#customer-phone').fill(contact);
+        const customerPhone = page.locator('#customer-phone');
+        await customerPhone.fill(contact);
+        assert.equal(await customerPhone.inputValue(), contact, 'Typing/paste is not rewritten');
+        await customerPhone.blur();
+        assert.equal(await customerPhone.inputValue(), formattedContact);
         await noOverflow(page, 'public data');
 
         phase = 'review and edit round trip';
@@ -384,17 +441,18 @@ async function run() {
         await checkCompactSummary(page, 'public-review-compact', 'Confirmar agendamento',
             ['Serviço', 'Duração', 'Profissional', 'Data', 'Horário', 'Pessoa atendida', 'WhatsApp de contato']);
         assert.equal(await page.locator('input[name=customerName]').inputValue(), originalName);
-        assert.equal(await page.locator('input[name=customerPhone]').inputValue(), contact);
+        assert.equal(await page.locator('input[name=customerPhone]').inputValue(), formattedContact);
         mobilePage(page, phase);
         await noOverflow(page, phase);
         await clickNav(page, page.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
         assert.equal(await page.locator('#customer-name').inputValue(), originalName);
-        assert.equal(await page.locator('#customer-phone').inputValue(), contact);
+        assert.equal(await page.locator('#customer-phone').inputValue(), formattedContact);
         mobilePage(page, phase);
         await page.locator('#customer-name').fill(publicName);
         await clickNav(page, page.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
         assert.ok((await page.locator('main').innerText()).includes(publicName));
         await clickNav(page, page.getByRole('button', { name: 'Confirmar agendamento' }), /\/sucesso\//);
+        assert.equal(await page.locator('.stepper-mobile-summary strong').innerText(), 'Pedido enviado');
         const receiptUrl = page.url();
         const receiptStatus = (await page.locator('.status-label').innerText()).trim();
         assert.match(receiptStatus, /^(Pendente|Confirmado)$/);

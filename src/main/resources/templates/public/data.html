@@ -6,20 +6,21 @@
   <title>Seus dados · AgendaFácil Pro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
   <link rel="stylesheet" th:href="@{/css/public-compact-summary.css}">
+  <script defer th:src="@{/js/public-phone-format.js}"></script>
 </head>
 <body class="public public-booking public-details-step">
 <main class="shell narrow public-booking-shell">
   <nav class="booking-stepper" aria-label="Etapas do agendamento">
     <div class="stepper-mobile-summary">
       <div>
-        <span th:text="|Etapa ${currentStep} de 6|">Etapa 5 de 6</span>
+        <span>Seu agendamento</span>
         <strong th:text="${currentStepLabel}">Dados</strong>
       </div>
       <span class="stepper-progress"><span th:style="|width: ${flowProgress}%|"></span></span>
     </div>
     <ol>
-      <li th:aria-current="${step.number == currentStep ? 'step' : null}" th:each="step : ${flowSteps}" th:classappend="${step.number < currentStep ? ' done' : (step.number == currentStep ? ' active' : '')}">
-        <span th:text="${step.number}">1</span><b th:text="${step.label}">Serviço</b>
+      <li th:aria-current="${step.number == currentStep ? 'step' : null}" th:aria-label="|${step.label}${step.number lt currentStep ? ', concluída' : ''}|" th:each="step : ${flowSteps}" th:classappend="${step.number < currentStep ? ' done' : (step.number == currentStep ? ' active' : '')}">
+        <span aria-hidden="true" th:text="${step.number < currentStep ? '✓' : (step.number == currentStep ? '●' : '○')}">○</span><b th:text="${step.label}">Serviço</b>
       </li>
     </ol>
   </nav>
@@ -27,7 +28,7 @@
   <a class="back" th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id},date=${selectedDate})} + '#horarios-disponiveis'">← Trocar horário</a>
 
   <section class="card booking-main-card" aria-labelledby="customer-data-title">
-    <span class="eyebrow">Etapa 5 de 6</span>
+    <span class="eyebrow">Seus dados</span>
     <h1 id="customer-data-title">Como o estabelecimento fala com você?</h1>
     <p class="muted">Preencha seus dados de contato. Você não precisa criar uma conta.</p>
 

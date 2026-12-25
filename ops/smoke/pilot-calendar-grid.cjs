@@ -82,7 +82,11 @@ async function run() {
         await page.waitForURL(/\/horarios(?:\?|$)/);
         const slotsUrl = page.url();
         const professionalId = new URL(slotsUrl).pathname.match(/profissionais\/(\d+)/)[1];
-        const firstDate = await page.locator('#booking-date').inputValue();
+        // The customer-facing field is DD/MM/AAAA; use the server's canonical ISO quick-date.
+        const firstDate = await page.locator('.quick-date.is-today').getAttribute('data-quick-date');
+        assert.match(firstDate, /^\d{4}-\d{2}-\d{2}$/);
+        const [year, month, day] = firstDate.split('-');
+        assert.equal(await page.locator('#booking-date').inputValue(), day + '/' + month + '/' + year);
 
         // Find a future seven-day window with enough real manual-booking starts.
         // Keep the fixture on the disposable database and use the service's actual slots/durations.
