@@ -189,14 +189,90 @@ async function run() {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(new URL('/panel', base).href);
 
+        phase = 'daily panel compact navigation';
+        const menuSummary = page.locator('.panel-menu-disclosure > summary');
+        assert.equal(await page.getByRole('link', { name: 'Agenda do dia' }).isVisible(), true,
+            'Daily agenda stays visible on mobile');
+        assert.equal(await page.getByRole('link', { name: 'Agenda', exact: true }).isVisible(), true,
+            'Weekly agenda stays visible on mobile');
+        assert.equal(await page.getByRole('button', { name: 'Sair' }).isVisible(), true,
+            'Logout stays visible on mobile');
+        assert.equal(await menuSummary.isVisible(), true, 'Secondary menu disclosure is visible');
+        assert.equal(await page.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), false,
+            'Secondary destinations start collapsed');
+        await menuSummary.focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await page.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
+            'Keyboard can open secondary navigation');
+        await page.keyboard.press('Enter');
+        const noJsContext = await browser.newContext({
+            viewport: { width: 390, height: 844 },
+            deviceScaleFactor: 1,
+            isMobile: true,
+            hasTouch: true,
+            serviceWorkers: 'block',
+            javaScriptEnabled: false
+        });
+        await noJsContext.route('**/*', (route) => {
+            if (new URL(route.request().url()).origin === base.origin) return route.continue();
+            return route.abort();
+        });
+        const noJsPage = await noJsContext.newPage();
+        noJsPage.setDefaultTimeout(10000);
+        await noJsPage.goto(new URL('/login', base).href);
+        await noJsPage.locator('[name=email]').fill(email);
+        await noJsPage.locator('[name=password]').fill(password);
+        await clickNav(noJsPage, noJsPage.getByRole('button', { name: 'Entrar', exact: true }), /\/panel(?:\?|$)/);
+        const noJsMenuSummary = noJsPage.locator('.panel-menu-disclosure > summary');
+        assert.equal(await noJsMenuSummary.isVisible(), true, 'Disclosure is visible without JavaScript');
+        assert.equal(await noJsPage.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
+            'Secondary destinations stay accessible without JavaScript');
+        await noJsMenuSummary.focus();
+        await noJsPage.keyboard.press('Enter');
+        assert.equal(await noJsPage.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), false,
+            'Native disclosure closes with keyboard when JavaScript is disabled');
+        await noJsPage.keyboard.press('Enter');
+        assert.equal(await noJsPage.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
+            'Native disclosure reopens with keyboard when JavaScript is disabled');
+        await noJsContext.close();
+        for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: 844 });
+            await noOverflow(page, 'daily panel navigation at ' + width + 'px');
+            assert.equal(await page.getByRole('link', { name: 'Agenda do dia' }).isVisible(), true);
+            assert.equal(await page.getByRole('link', { name: 'Agenda', exact: true }).isVisible(), true);
+            assert.equal(await page.getByRole('button', { name: 'Sair' }).isVisible(), true);
+        }
+        await page.setViewportSize({ width: 1440, height: 960 });
+        await noOverflow(page, 'daily panel navigation at 1440px');
+        assert.equal(await menuSummary.isVisible(), false, 'Desktop does not show the disclosure trigger');
+        assert.equal(await page.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
+            'Desktop keeps secondary navigation visible');
+        assert.equal(await page.getByRole('button', { name: 'Sair' }).isVisible(), true);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(new URL('/panel', base).href);
+
         const dayForm = page.locator('.daily-date-form');
         await dayForm.locator('[name=date]').fill(chosenDate);
-        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?date=/);
+        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?date=.*#daily-agenda$/);
         assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
+        assert.equal(new URL(page.url()).hash, '#daily-agenda', 'Date picker returns to the agenda');
         const booking = page.locator('.daily-item').filter({ hasText: publicName });
         assert.equal(await booking.count(), 1);
         assert.ok(!(await page.locator('main').innerText()).includes(contact));
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await noOverflow(page, 'daily agenda at ' + width + 'px');
+            await captureEvidence(page, 'daily-agenda-' + width);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
         await noOverflow(page, phase);
+        const nextDayLink = page.getByRole('link', { name: 'Próximo dia', exact: true });
+        await clickNav(page, nextDayLink, /\/panel\?date=.*#daily-agenda$/);
+        assert.equal(new URL(page.url()).searchParams.get('date'), nextDate(chosenDate, 1));
+        assert.equal(new URL(page.url()).hash, '#daily-agenda', 'Day navigation keeps the agenda anchor');
+        assert.equal(await page.locator('#daily-agenda').evaluate((agenda) => document.activeElement === agenda), true,
+            'Day navigation moves focus to the agenda target');
+        await page.goto(new URL('/panel?date=' + chosenDate, base).href);
         await clickNav(page, booking, /\/panel\/appointments\/\d+/);
         assert.match(await page.getByRole('heading', { level: 1 }).innerText(), /Teste Público/);
         assert.ok(await page.getByText('Telefone de contato').isVisible());

@@ -11,7 +11,7 @@
 <body class="admin-page">
   <aside th:replace="~{panel/fragments :: sidebar(${activePage})}"></aside>
   <main class="admin-main">
-    <header class="admin-header page-header">
+    <header class="admin-header page-header daily-header">
       <div>
         <span class="eyebrow" th:text="${establishment.name}">Estabelecimento</span>
         <h1 class="page-title" th:text="${selectedDate == todayDate ? 'Agenda de hoje' : 'Agenda do dia'}">Agenda do dia</h1>
@@ -24,18 +24,18 @@
       </div>
     </header>
     <div th:replace="~{panel/fragments :: flash}"></div>
-    <section class="admin-card">
+    <section class="admin-card daily-agenda-card" id="daily-agenda" tabindex="-1" aria-labelledby="daily-agenda-title">
       <nav class="daily-navigation" aria-label="Escolher dia da agenda">
-        <a class="btn secondary" th:href="@{/panel(date=${previousDate})}">Dia anterior</a>
-        <a class="btn secondary" th:href="@{/panel}">Hoje</a>
-        <a class="btn secondary" th:href="@{/panel(date=${nextDate})}">Próximo dia</a>
+        <a class="btn secondary" th:href="@{|/panel?date=${previousDate}#daily-agenda|}">Dia anterior</a>
+        <a class="btn secondary" th:href="@{|/panel#daily-agenda|}">Hoje</a>
+        <a class="btn secondary" th:href="@{|/panel?date=${nextDate}#daily-agenda|}">Próximo dia</a>
       </nav>
-      <form class="filter-form daily-date-form" th:action="@{/panel}" method="get">
+      <form class="filter-form daily-date-form" th:action="@{|/panel#daily-agenda|}" method="get">
         <label>Ir para a data <input name="date" type="date" th:value="${selectedDate}" required></label>
         <button class="btn secondary" type="submit">Ver dia</button>
       </form>
       <div class="section-title">
-        <h2>Agendamentos</h2>
+        <h2 id="daily-agenda-title">Agendamentos</h2>
         <span th:text="${#lists.size(dayRows)}">0</span>
       </div>
       <ul class="daily-list" th:unless="${#lists.isEmpty(dayRows)}">
