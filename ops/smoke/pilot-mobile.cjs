@@ -356,12 +356,15 @@ async function run() {
         const dayForm = page.locator('.daily-date-form');
         const ptBrInput = dayForm.locator('[name=datePtBr]');
         assert.equal(await ptBrInput.isVisible(), true, 'Keyboard opens the date form');
+        assert.equal(await ptBrInput.getAttribute('inputmode'), 'text',
+            'Mobile keyboard must allow typing the slashes in a Brazilian date');
         await ptBrInput.fill('31/02/2030');
         await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?datePtBr=31%2F02%2F2030#daily-agenda$/);
         assert.equal(await page.getByRole('alert').filter({ hasText: 'Digite uma data válida' }).isVisible(), true,
             'Impossible dates get a friendly validation error');
         assert.equal(await ptBrInput.inputValue(), '31/02/2030', 'Invalid date remains available for correction');
-        await ptBrInput.fill(brazilianDate(chosenDate));
+        await ptBrInput.fill('');
+        await ptBrInput.pressSequentially(brazilianDate(chosenDate), { delay: 20 });
         await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), new RegExp('/panel\\?date=' + chosenDate + '#daily-agenda$'));
         assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
         assert.equal(new URL(page.url()).hash, '#daily-agenda', 'Date picker returns to the agenda');
