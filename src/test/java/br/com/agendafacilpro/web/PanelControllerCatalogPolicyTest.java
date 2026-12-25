@@ -324,7 +324,9 @@ class PanelControllerCatalogPolicyTest {
     @Test
     void editingProfessionalWithoutActiveFieldArchivesIt() throws Exception {
         Professional professional = professional();
+        ServiceItem service = service();
         when(professionals.findByIdAndEstablishmentId(3L, 1L)).thenReturn(Optional.of(professional));
+        when(services.findByIdAndEstablishmentId(2L, 1L)).thenReturn(Optional.of(service));
         when(professionals.save(any(Professional.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         MockMvcBuilders.standaloneSetup(controller).build().perform(post("/panel/professionals/3")
@@ -335,6 +337,27 @@ class PanelControllerCatalogPolicyTest {
                 .andExpect(redirectedUrl("/panel/professionals"));
 
         assertThat(professional.isActive()).isFalse();
+        verify(professionals).save(professional);
+    }
+
+    @Test
+    void editingProfessionalWithActiveFieldKeepsItActive() throws Exception {
+        Professional professional = professional();
+        ServiceItem service = service();
+        when(professionals.findByIdAndEstablishmentId(3L, 1L)).thenReturn(Optional.of(professional));
+        when(services.findByIdAndEstablishmentId(2L, 1L)).thenReturn(Optional.of(service));
+        when(professionals.save(any(Professional.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MockMvcBuilders.standaloneSetup(controller).build().perform(post("/panel/professionals/3")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .formField("name", "Profissional 1")
+                        .formField("serviceIds", "2")
+                        .formField("active", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/panel/professionals"));
+
+        assertThat(professional.isActive()).isTrue();
+        verify(professionals).save(professional);
     }
 
     @Test
