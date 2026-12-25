@@ -212,7 +212,10 @@ async function run() {
             await assertSlotsInView(page);
         }
         async function chooseOtherDate(date) {
-            await page.locator('#booking-date').fill(brazilianDate(date));
+            const field = page.locator('#booking-date');
+            await field.fill(brazilianDate(date));
+            assert.equal(await field.inputValue(), brazilianDate(date), 'Typed date is retained before submission');
+            assert.equal(await field.evaluate(input => input.checkValidity()), true, 'Valid date passes browser validation');
             await clickNav(page, page.getByRole('button', { name: 'Ver horários desta data' }), otherDateUrl(date));
             assert.equal(await page.locator('#booking-date').inputValue(), brazilianDate(date));
             assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
@@ -245,6 +248,15 @@ async function run() {
         await page.getByRole('alert').filter({ hasText: 'Data inválida' }).waitFor({ state: 'visible' });
         assert.equal(await page.locator('a.slot.available').count(), 0);
         assert.equal(await page.locator('#booking-date').getAttribute('aria-invalid'), 'true');
+        await assertSlotsInView(page);
+        const correctionField = page.locator('#booking-date');
+        await correctionField.focus();
+        await page.evaluate(async () => {
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
+        assert.equal(await correctionField.evaluate(input => input === document.activeElement), true,
+            'Delayed fragment focus never interrupts date correction');
         await chooseOtherDate(distantDate);
         assert.equal(await page.locator('.quick-date[aria-current="date"]').count(), 0);
 

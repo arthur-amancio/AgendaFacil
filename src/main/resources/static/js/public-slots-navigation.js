@@ -7,6 +7,10 @@
     // Focus only when the URL explicitly requests this section; do not use smooth motion.
     requestAnimationFrame(() => {
       if (location.hash !== '#horarios-disponiveis') return;
+      // User focus has priority over a delayed fragment adjustment (including text entry
+      // immediately after a validation error). Never steal focus from another control.
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement && active !== target) return;
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
     });
