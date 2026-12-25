@@ -1,0 +1,62 @@
+/* Isolated to the public date/time step. No changes to booking behaviour. */
+.public-slot-selection .slot-context {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.public-slot-selection .slot-context > span {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.public-slot-selection .slot-period + .slot-period {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.public-slot-selection .slot-period-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+.public-slot-selection .slot {
+  overflow-wrap: anywhere;
+}
+.public-slot-selection .slot.off {
+  opacity: 1;
+}
+.public-slot-selection .slot.available {
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+.public-slot-selection .slot.available:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  background: var(--primary-soft);
+}
+.public-slot-selection .slot.available:active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+@media (min-width: 390px) and (max-width: 700px) {
+  .public-slot-selection .slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .public-slot-selection .slot {
+    min-height: 80px;
+    padding: var(--space-3);
+  }
+}
+@media (min-width: 901px) {
+  .public-slot-selection .slot-context {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-slot-selection .slot.available {
+    transition: none;
+  }
+}
