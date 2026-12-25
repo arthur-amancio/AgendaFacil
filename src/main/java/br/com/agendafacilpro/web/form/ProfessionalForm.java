@@ -16,6 +16,6 @@ public record ProfessionalForm(
         @Pattern(regexp = "^$|^[0-9()\\s+\\-.]{10,20}$", message = "O WhatsApp informado parece inválido.")
         String whatsapp,
         List<Long> serviceIds,
-        boolean active
+        Boolean active
 ) {
 }
