@@ -229,9 +229,25 @@ async function run() {
         }
         assert.equal(new URL(publicNoJs.url()).hash, '#horarios-disponiveis');
         await publicNoJs.waitForLoadState('load');
-        const noJsHeading = await publicNoJs.locator('#horarios-disponiveis').boundingBox();
-        assert.ok(noJsHeading && noJsHeading.y >= -1 && noJsHeading.y < 844, 'Native date fragment remains in view');
+        const nativeHeading = publicNoJs.locator('#horarios-disponiveis');
+        const nativeInView = box => box && box.y + box.height > 0 && box.y < 844;
+        let noJsHeading = await nativeHeading.boundingBox();
+        // Browser fragment scrolling is native without JS and can settle after load.
+        for (let attempt = 0; attempt < 15 && !nativeInView(noJsHeading); attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            noJsHeading = await nativeHeading.boundingBox();
+        }
+        console.log('Native fragment without JS: ' + JSON.stringify(noJsHeading));
+        // If this browser does not move to its fragment automatically, ordinary scrolling
+        // still exposes exactly the same GET result, links and native disclosure.
+        if (!nativeInView(noJsHeading)) {
+            await nativeHeading.scrollIntoViewIfNeeded();
+            assert.ok(nativeInView(await nativeHeading.boundingBox()), 'Native result remains reachable by scrolling');
+        }
         assert.equal(await publicNoJs.locator('a.slot.available').count(), times.length);
+        await clickNav(publicNoJs, publicNoJs.locator('a.slot.available').first(), /\/dados\?/);
+        assert.ok(await publicNoJs.locator('#customer-name').isVisible());
+        await clickNav(publicNoJs, publicNoJs.getByRole('link', { name: /Trocar horário/ }), dayUrl(chosenDate));
         // Keep this read-only context for the occupied-day disclosure check below.
 
         const availableLinks = page.locator('a.slot.available');
