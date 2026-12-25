@@ -121,31 +121,36 @@ class PublicSlotPresentationTest {
     }
 
     @Test
-    void periodsContainAllSlotsWithBoundaryTimesAndNoDuplicateBookingLinks() throws Exception {
+    void availableSlotsComeFirstAndUnavailableIntervalsHaveNoBookingLinks() throws Exception {
         model.addAttribute("slots", List.of(
                 slot(11, 30, true), slot(12, 0, true), slot(17, 30, false), slot(18, 0, true)));
         String html = render("public/slots");
         assertThat(html)
                 .contains("Horários: Manhã", "Horários: Tarde", "Horários: Noite",
                         "Escolher horário 11:30 até 12:00", "Escolher horário 12:00 até 12:30",
-                        "Horário 17:30: Indisponível no momento", "Escolher horário 18:00 até 18:30",
+                        "Horário 17:30 até 18:00: Indisponível no momento", "Escolher horário 18:00 até 18:30",
+                        "3 horários disponíveis", "1 horário indisponível", "/js/public-slots-navigation.js",
                         "Atendimento completo", "Profissional de demonstração", "/css/public-slots.css",
                         "aria-disabled=\"true\"")
                 .doesNotContain("Escolher horário 17:30");
         assertThat(html.indexOf("Horários: Manhã")).isLessThan(html.indexOf("Horários: Tarde"));
         assertThat(html.indexOf("Horários: Tarde")).isLessThan(html.indexOf("Horários: Noite"));
+        int disclosure = html.indexOf("<details class=\"unavailable-slots\"");
+        assertThat(disclosure).isGreaterThan(html.indexOf("Escolher horário 18:00 até 18:30"));
+        assertThat(html.substring(disclosure, html.indexOf("</details>", disclosure)))
+                .doesNotContain("/dados?", " open=").contains("17:30 até 18:00", "Indisponível no momento");
         assertThat(html.split("/dados\\?", -1)).hasSize(4);
     }
 
     @Test
     void unavailableAndClosedDaysHaveDistinctMessages() throws Exception {
         model.addAttribute("slots", List.of(slot(10, 0, false)));
-        assertThat(render("public/slots")).contains("Nenhum horário livre nesta data", "Horários: Manhã")
-                .doesNotContain("Horários: Tarde", "Horários: Noite", "class=\"slot available\"");
+        assertThat(render("public/slots")).contains("Nenhum horário livre nesta data", "1 horário indisponível", "Horário 10:00 até 10:30")
+                .doesNotContain("Horários: Manhã", "Horários: Tarde", "Horários: Noite", "class=\"slot available\"");
         model.addAttribute("slots", List.of());
         model.addAttribute("closedDay", true);
         assertThat(render("public/slots")).contains("Sem atendimento nesta data")
-                .doesNotContain("Nenhum horário livre nesta data", "Horários: Manhã", "Horários: Tarde", "Horários: Noite");
+                .doesNotContain("Nenhum horário livre nesta data", "Horários: Manhã", "Horários: Tarde", "Horários: Noite", "class=\"unavailable-slots\"");
     }
 
     @Test

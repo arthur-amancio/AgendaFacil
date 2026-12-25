@@ -12,6 +12,21 @@
   margin-block: 1rem;
 }
 
+.daily-date-disclosure { margin-block: .75rem; }
+.daily-date-disclosure > summary {
+  min-height: 44px; width: max-content; display: flex; align-items: center; gap: .5rem;
+  padding: .4rem .75rem; border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--primary-dark); background: var(--surface); cursor: pointer; font-weight: 700;
+}
+.daily-date-disclosure > summary span { color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
+.daily-date-disclosure > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.daily-date-form { display: grid; grid-template-columns: minmax(0, 18rem) auto; gap: .35rem .75rem; align-items: end; }
+.daily-date-form label { grid-column: 1; }
+.daily-date-form input { min-height: 44px; font-variant-numeric: tabular-nums; }
+.daily-date-form > small { grid-column: 1; }
+.daily-date-form > button { grid-column: 2; grid-row: 1 / span 2; }
+.daily-date-error { grid-column: 1 / -1; margin: .25rem 0 0; color: var(--danger); font-weight: 600; }
+
 .daily-list {
   list-style: none;
   padding: 0;
@@ -54,7 +69,7 @@
 .daily-agenda-card:focus { outline: 3px solid #2563eb; outline-offset: 3px; }
 
 @media (max-width: 900px) {
-  .daily-header { padding: .75rem 0 1rem; margin-bottom: .75rem; gap: .75rem; }
+  .daily-header { padding: .5rem 0 .75rem; margin-bottom: .6rem; gap: .5rem; }
   .daily-header .header-actions { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: .5rem; }
   .daily-header .header-actions > .btn { width: auto; min-height: 44px; }
   .daily-header .header-actions > .btn.primary { grid-column: 1 / -1; }
@@ -64,10 +79,11 @@
 @media (max-width: 460px) {
   .daily-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .daily-navigation .btn { width: auto; padding-inline: .4rem; font-size: .9rem; }
-  .daily-date-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+  .daily-date-form { grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .5rem; align-items: end; }
   .daily-date-form label { min-width: 0; }
   .daily-date-form input { width: 100%; }
   .daily-date-form .btn { width: auto; }
+  .daily-date-form > small { font-size: .8rem; }
 }
 
 @media (max-width: 420px) {

@@ -136,16 +136,6 @@
 .public-slot-selection #horarios-disponiveis {
   scroll-margin-top: 16px;
 }
-.public-slot-selection .availability-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-}
-.public-slot-selection .availability-legend > span { min-width: 0; }
-.public-slot-selection .availability-key-off > span {
-  background: var(--surface-soft);
-  border: 1px dashed var(--muted);
-}
 .public-slot-selection .slots-heading {
   margin-top: var(--space-4);
 }
@@ -180,3 +170,65 @@
   text-underline-offset: 2px;
 }
 .public-slot-selection #date-picker-title { scroll-margin-top: 16px; }
+
+.public-slot-selection .available-count {
+  color: var(--success-dark);
+  background: var(--success-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.public-slot-selection #horarios-disponiveis:focus-visible,
+.public-slot-selection #date-picker-title:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.public-slot-selection .unavailable-slots {
+  margin-top: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: var(--space-3);
+}
+.public-slot-selection .unavailable-slots > summary {
+  min-height: 44px;
+  padding: var(--space-2);
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
+}
+.public-slot-selection .unavailable-slots > summary small {
+  display: block;
+  margin-left: 1.1rem;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+  color: var(--muted);
+}
+.public-slot-selection .unavailable-slots > summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.public-slot-selection .unavailable-explanation {
+  margin: var(--space-3) var(--space-2) 0;
+  font-size: var(--text-sm);
+}
+.public-slot-selection .unavailable-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.public-slot-selection .unavailable-list .slot {
+  min-height: 72px;
+  padding: var(--space-2);
+}
+.public-slot-selection .unavailable-list .slot b {
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+@media (max-width: 700px) {
+  .public-slot-selection .unavailable-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
