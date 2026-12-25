@@ -159,25 +159,44 @@ async function run() {
             url.hash = 'horarios-disponiveis';
             return url.href;
         };
+        async function assertSlotsInView(targetPage) {
+            await targetPage.waitForFunction(() => {
+                const target = document.querySelector('#horarios-disponiveis');
+                const rect = target.getBoundingClientRect();
+                const first = document.querySelector('a.slot.available');
+                const firstRect = first?.getBoundingClientRect();
+                const atScrollLimit = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+                return document.activeElement === target && rect.top >= -1 && rect.bottom <= innerHeight
+                    && (rect.top <= 32 || atScrollLimit)
+                    && (!firstRect || (firstRect.top >= 0 && firstRect.bottom <= innerHeight));
+            });
+        }
+        async function captureVisibleSlots(targetPage, name) {
+            if (!process.env.SMOKE_ARTIFACT_DIR) return;
+            await fs.mkdir(process.env.SMOKE_ARTIFACT_DIR, { recursive: true });
+            await targetPage.screenshot({ path: path.join(process.env.SMOKE_ARTIFACT_DIR, name + '.png') });
+        }
         async function chooseQuickDate(date) {
             await clickNav(page, page.locator('[data-quick-date="' + date + '"]'), dayUrl(date));
             assert.equal(await page.locator('#booking-date').inputValue(), date);
             assert.equal(await page.locator('[data-quick-date="' + date + '"]').getAttribute('aria-current'), 'date');
             assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
-            await page.waitForFunction(() => {
-                const target = document.querySelector('#horarios-disponiveis');
-                const rect = target.getBoundingClientRect();
-                return rect.top >= -1 && rect.top < innerHeight;
-            });
+            await assertSlotsInView(page);
         }
         async function chooseOtherDate(date) {
             await page.locator('#booking-date').fill(date);
             await clickNav(page, page.getByRole('button', { name: 'Ver horários desta data' }), dayUrl(date));
             assert.equal(await page.locator('#booking-date').inputValue(), date);
             assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
+            await assertSlotsInView(page);
         }
         await chooseQuickDate(tomorrow);
         assert.equal(await page.locator('[data-quick-date="' + today + '"]').getAttribute('aria-current'), null);
+        await clickNav(page, page.getByRole('link', { name: 'Trocar data', exact: true }), /#date-picker-title$/);
+        await page.waitForFunction(() => {
+            const rect = document.getElementById('date-picker-title').getBoundingClientRect();
+            return rect.top >= -1 && rect.bottom <= innerHeight;
+        });
         await chooseOtherDate(distantDate);
         assert.equal(await page.locator('.quick-date[aria-current="date"]').count(), 0);
 
@@ -193,6 +212,28 @@ async function run() {
             if (times.length >= 5) break;
         }
         assert.ok(times.length >= 5, 'Seed must offer enough future slots for booking and copy checks');
+        // Native anchors continue to work with JavaScript disabled.
+        const publicNoJsContext = await browser.newContext({
+            viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, javaScriptEnabled: false
+        });
+        await publicNoJsContext.route('**/*', route =>
+            new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
+        const publicNoJs = await publicNoJsContext.newPage();
+        await publicNoJs.goto(new URL('/agenda/agenda-demo', base).href);
+        await clickNav(publicNoJs, publicNoJs.locator('.service-choice').filter({ hasText: 'Atendimento Rápido' }), /\/horarios(?:\?|$)/);
+        const noJsQuick = publicNoJs.locator('[data-quick-date="' + chosenDate + '"]');
+        if (await noJsQuick.count()) await clickNav(publicNoJs, noJsQuick, dayUrl(chosenDate));
+        else {
+            await publicNoJs.locator('#booking-date').fill(chosenDate);
+            await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Ver horários desta data' }), dayUrl(chosenDate));
+        }
+        assert.equal(new URL(publicNoJs.url()).hash, '#horarios-disponiveis');
+        await publicNoJs.waitForLoadState('load');
+        const noJsHeading = await publicNoJs.locator('#horarios-disponiveis').boundingBox();
+        assert.ok(noJsHeading && noJsHeading.y >= -1 && noJsHeading.y < 844, 'Native date fragment remains in view');
+        assert.equal(await publicNoJs.locator('a.slot.available').count(), times.length);
+        // Keep this read-only context for the occupied-day disclosure check below.
+
         const availableLinks = page.locator('a.slot.available');
         assert.equal(await availableLinks.count(), times.length);
         assert.equal(await page.locator('link[rel=stylesheet][href*="public-slots.css"]').count(), 1);
@@ -204,10 +245,13 @@ async function run() {
         }
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await page.reload({ waitUntil: 'load' });
+            await assertSlotsInView(page);
             await noOverflow(page, 'public slots at ' + width + 'px');
             assert.equal(await page.locator('#booking-date').inputValue(), chosenDate);
             assert.equal(await page.locator('.quick-date').count(), 7);
             assert.equal(await availableLinks.count(), times.length);
+            await captureVisibleSlots(page, 'public-slots-position-' + width);
             await captureEvidence(page, 'public-slots-' + width);
         }
         await page.setViewportSize({ width: 390, height: 844 });
@@ -523,6 +567,7 @@ async function run() {
         phase = 'time block with blank optional fields';
         const selectedSlots = new URL(slotsUrl);
         selectedSlots.searchParams.set('date', chosenDate);
+        selectedSlots.hash = 'horarios-disponiveis';
         const stale = await context.newPage();
         const blockStart = times[2].slice(0, 5);
         const blockEndDate = new Date(chosenDate + 'T' + blockStart + ':00Z');
@@ -568,8 +613,95 @@ async function run() {
 
         phase = 'time block rejects stale public confirmation';
         await page.goto(selectedSlots.href);
-        assert.equal(await page.getByRole('link', { name: new RegExp('^Escolher horário ' + blockStart + ' até ') }).count(), 0);
-        assert.ok(await page.getByRole('group', { name: 'Horário ' + blockStart + ': Horário bloqueado pelo estabelecimento' }).isVisible());
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await page.reload({ waitUntil: 'load' });
+            await assertSlotsInView(page);
+            await noOverflow(page, 'occupied public day at ' + width + 'px');
+            const disclosure = page.locator('.unavailable-slots');
+            assert.equal(await disclosure.count(), 1);
+            assert.equal(await disclosure.evaluate(node => node.open), false, 'Unavailable slots start collapsed');
+            assert.ok(await page.locator('a.slot.available').count() > 0);
+            const availableBefore = await page.locator('a.slot.available').count();
+            for (const unavailable of [times[0], manualTime, times[2]]) {
+                const label = unavailable.slice(0, 5);
+                assert.equal(await page.getByRole('link', { name: new RegExp('^Escolher horário ' + label + ' até ') }).count(), 0);
+            }
+            await captureVisibleSlots(page, 'public-occupied-first-' + width);
+            await disclosure.locator('summary').click();
+            assert.equal(await disclosure.evaluate(node => node.open), true);
+            assert.equal(await disclosure.locator('a').count(), 0, 'Unavailable intervals never have booking links');
+            assert.ok(await disclosure.locator('.slot.off').count() >= 3);
+            assert.equal(await page.locator('a.slot.available').count(), availableBefore);
+            assert.ok(await disclosure.getByRole('group', {
+                name: new RegExp('^Horário ' + blockStart + ' até .*: Horário bloqueado pelo estabelecimento
+        const [rejected] = await Promise.all([
+            stale.waitForResponse((res) => res.request().method() === 'POST'
+                && new URL(res.url()).pathname.endsWith('/confirmar')),
+            stale.getByRole('button', { name: 'Confirmar agendamento' }).click()
+        ]);
+        assert.equal(rejected.status(), 400);
+        await stale.getByRole('alert').filter({ hasText: 'Esse horário não está disponível para este serviço.' }).waitFor();
+        assert.equal(await stale.locator('#customer-name').inputValue(), 'Cliente bloqueio ' + suffix);
+        await stale.close();
+        phase = 'time block rejects manual booking';
+        await page.goto(daily.href);
+        await clickNav(page, page.getByRole('link', { name: 'Novo agendamento' }), /\/panel\/appointments\/new/);
+        const blockedManual = page.locator('form.admin-form');
+        await blockedManual.locator('[name=customerName]').fill('Balcão bloqueado ' + suffix);
+        await blockedManual.locator('[name=customerPhone]').fill(contact);
+        await blockedManual.locator('[name=serviceId]').selectOption(serviceId);
+        await blockedManual.locator('[name=professionalId]').selectOption(professionalId);
+        await blockedManual.locator('[name=time]').fill(blockStart);
+        await blockedManual.getByRole('button', { name: 'Confirmar agendamento' }).click();
+        await page.getByRole('alert').filter({ hasText: 'Esse horário não está disponível para este serviço.' }).waitFor();
+
+        phase = 'time block crosses midnight';
+        await page.goto(daily.href);
+        await clickNav(page, page.getByRole('link', { name: 'Bloquear horário' }), /\/panel\/time-blocks/);
+        const midnightTitle = 'Bloqueio de virada ' + suffix;
+        await blockForm.locator('[name=title]').fill(midnightTitle);
+        await blockForm.locator('[name=startAt]').fill(nextDate(chosenDate, -1) + 'T23:30');
+        await blockForm.locator('[name=endAt]').fill(chosenDate + 'T00:30');
+        await blockForm.getByRole('button', { name: 'Criar bloqueio' }).click();
+        await page.getByText('Bloqueio criado com sucesso.').waitFor();
+        const filtered = new URL('/panel/time-blocks', base);
+        filtered.searchParams.set('date', chosenDate);
+        await page.goto(filtered.href);
+        assert.ok(await page.getByRole('row').filter({ hasText: midnightTitle }).isVisible());
+        console.log('Pilot mobile smoke passed: public slots 320/390/1440, public edit/receipt, daily detail, manual booking, copy slots, time blocks and disabled Pix.');
+    } catch (error) {
+        if (page && process.env.SMOKE_ARTIFACT_DIR) {
+            try {
+                await fs.mkdir(process.env.SMOKE_ARTIFACT_DIR, { recursive: true });
+                await page.screenshot({ path: path.join(process.env.SMOKE_ARTIFACT_DIR, 'pilot-mobile-error.png') });
+            } catch (artifactError) {
+                console.error('Could not save screenshot:', artifactError.message);
+            }
+        }
+        throw new Error('Pilot mobile smoke failed at ' + phase + ': ' + error.message);
+    } finally {
+        await browser.close();
+    }
+}
+
+run().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+});
+)
+            }).isVisible());
+            await noOverflow(page, 'occupied public disclosure at ' + width + 'px');
+            await captureEvidence(page, 'public-occupied-disclosure-' + width);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await publicNoJs.reload({ waitUntil: 'load' });
+        const noJsUnavailable = publicNoJs.locator('.unavailable-slots');
+        assert.equal(await noJsUnavailable.count(), 1);
+        await noJsUnavailable.locator('summary').click();
+        assert.ok(await noJsUnavailable.locator('.slot.off').first().isVisible(), 'Native unavailable disclosure works without JavaScript');
+        assert.equal(await noJsUnavailable.locator('a').count(), 0);
+        await publicNoJsContext.close();
         const [rejected] = await Promise.all([
             stale.waitForResponse((res) => res.request().method() === 'POST'
                 && new URL(res.url()).pathname.endsWith('/confirmar')),
