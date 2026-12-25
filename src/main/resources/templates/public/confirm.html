@@ -51,6 +51,7 @@
     </div>
 
     <form th:action="@{/agenda/{slug}/confirmar(slug=${establishment.slug})}" method="post" class="form">
+      <input type="hidden" name="reviewNonce" th:value="${reviewNonce}">
       <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
       <input type="hidden" name="serviceId" th:value="${service.id}">
       <input type="hidden" name="professionalId" th:value="${professional.id}">

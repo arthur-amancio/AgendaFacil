@@ -143,23 +143,54 @@ public class AppointmentService {
      */
     @Transactional(propagation = Propagation.NEVER)
     public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot) {
+        return create(est, serviceId, professionalId, date, time, name, phone, ip, honeypot, null);
+    }
+
+    @Transactional(propagation = Propagation.NEVER)
+    public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date,
+                              LocalTime time, String name, String phone, String ip, String honeypot, String digest) {
         String attendeeName = validatedAttendeeName(name);
-        // Commit the attempt and release the tenant lock before starting the booking.
-        BookingGuardService.Decision decision = transactions.execute(status -> {
+        BookingGuardService.Decision decision = admit(est, phone, ip, honeypot, digest);
+        if (!decision.allowed()) throw new InvalidRequestException(decision.message());
+
+        return transactions.execute(status -> {
             appointments.lockEstablishmentSchedule(est.getId());
-            return guard.check(est, phone, ip, honeypot);
+            if (digest != null) {
+                var claim = appointments.submission(est.getId(), digest).orElseThrow();
+                if (!claim.getAdmitted()) throw new InvalidRequestException("Revise o pedido novamente.");
+                if (claim.getResult() != null) {
+                    return appointments.findByIdAndEstablishmentId(claim.getResult(), est.getId()).orElseThrow();
+                }
+            }
+            // Either sender may finish an interrupted admission. Recheck all booking rules under this lock.
+            Appointment saved = createAfterCheck(est, serviceId, professionalId, date, time, attendeeName, decision, ip);
+            if (digest != null && appointments.completeSubmission(est.getId(), digest, saved.getId()) != 1) {
+                throw new IllegalStateException("Não foi possível concluir a solicitação.");
+            }
+            return saved;
         });
-        if (!decision.allowed()) {
-            throw new InvalidRequestException(decision.message());
-        }
-        return transactions.execute(status -> createAfterCheck(est, serviceId, professionalId, date, time,
-                attendeeName, decision, ip));
+    }
+
+    BookingGuardService.Decision admit(Establishment est, String phone, String ip, String honeypot, String digest) {
+        return transactions.execute(status -> {
+            appointments.lockEstablishmentSchedule(est.getId());
+            if (digest != null) {
+                appointments.pruneSubmissions();
+                var existing = appointments.submission(est.getId(), digest);
+                if (existing.isPresent()) {
+                    return new BookingGuardService.Decision(existing.get().getAdmitted(),
+                            "Revise o pedido novamente.", PhoneNormalizer.digitsWithoutBrazilCountryCode(phone));
+                }
+            }
+            var decision = guard.check(est, phone, ip, honeypot);
+            if (digest != null) appointments.claim(est.getId(), digest, decision.allowed());
+            return decision;
+        });
     }
 
     private Appointment createAfterCheck(Establishment est, Long serviceId, Long professionalId,
                                          LocalDate date, LocalTime time, String attendeeName,
                                          BookingGuardService.Decision decision, String ip) {
-        appointments.lockEstablishmentSchedule(est.getId());
         EstablishmentSettings settings = settingsService.forEstablishment(est);
         expireLocked(est.getId(), settings);
         BookingTarget target = bookingTarget(est.getId(), serviceId, professionalId);

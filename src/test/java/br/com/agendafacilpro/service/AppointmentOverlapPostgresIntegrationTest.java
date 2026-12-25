@@ -46,6 +46,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import br.com.agendafacilpro.domain.AppointmentStatus;
 import br.com.agendafacilpro.domain.Establishment;
 import br.com.agendafacilpro.repo.EstablishmentRepo;
+import br.com.agendafacilpro.web.BookingReviews;
+import br.com.agendafacilpro.web.form.PublicBookingForm;
 
 @SpringBootTest
 @ActiveProfiles("dev")
@@ -401,7 +403,12 @@ class AppointmentOverlapPostgresIntegrationTest {
         var page = mvc.perform(MockMvcRequestBuilders.get("/login")).andReturn();
         var csrf = (CsrfToken) page.getRequest().getAttribute("_csrf");
         String token = csrf.getToken();
+        var session = (MockHttpSession) page.getRequest().getSession();
+        var form = new PublicBookingForm(data.serviceId(), data.professionalId(), NINE.toLocalDate(),
+                NINE.plusHours(offset).toLocalTime(), "Cliente Teste", phone, website);
+        String nonce = BookingReviews.issue(session, data.establishmentId(), form, clock.instant());
         return mvc.perform(MockMvcRequestBuilders.post("/agenda/{slug}/confirmar", establishment(data).getSlug())
+                .param("reviewNonce", nonce)
                 .session((MockHttpSession) page.getRequest().getSession())
                 .param(csrf.getParameterName(), token)
                 .param("serviceId", "" + data.serviceId()).param("professionalId", "" + data.professionalId())
@@ -621,6 +628,148 @@ class AppointmentOverlapPostgresIntegrationTest {
         assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
         jdbc.update("update service_items set duration_minutes=15 where id=?", data.serviceId());
         assertThat(confirm(data, "17987654322", "", 1)).isEqualTo(400);
+    }
+
+    private record Browser(MockHttpSession session, String csrf) {}
+
+    private Browser browser() throws Exception {
+        var result = securedMvc().perform(MockMvcRequestBuilders.get("/login")).andReturn();
+        String token = ((CsrfToken) result.getRequest().getAttribute("_csrf")).getToken();
+        return new Browser((MockHttpSession) result.getRequest().getSession(), token);
+    }
+
+    private org.springframework.test.web.servlet.MockMvc securedMvc() {
+        return MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+    }
+
+    private org.springframework.test.web.servlet.MvcResult submit(Browser browser, BookingData data,
+            String action, String nonce, String name) throws Exception {
+        var request = MockMvcRequestBuilders.post("/agenda/{slug}/" + action, establishment(data).getSlug())
+                .session(browser.session()).param("_csrf", browser.csrf())
+                .param("serviceId", "" + data.serviceId()).param("professionalId", "" + data.professionalId())
+                .param("date", NINE.toLocalDate().toString()).param("time", "09:00")
+                .param("customerName", name).param("customerPhone", "17987654321").param("website", "");
+        if (nonce != null) request.param("reviewNonce", nonce);
+        return securedMvc().perform(request).andReturn();
+    }
+
+    private String review(Browser browser, BookingData data) throws Exception {
+        var result = submit(browser, data, "revisar", null, "Cliente Teste");
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        String nonce = (String) result.getModelAndView().getModel().get("reviewNonce");
+        assertThat(result.getResponse().getContentAsString()).contains("name=\"reviewNonce\"", nonce);
+        return nonce;
+    }
+
+    @Test
+    void replayAfterLostResponseAndInvalidBindings() throws Exception {
+        var data = bookingData();
+        var other = bookingData();
+        enableBooking(data);
+        enableBooking(other);
+        configure(data, true, 60);
+        var client = browser();
+        String nonce = review(client, data);
+        String different = review(client, data);
+        var first = submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse();
+        assertThat(first.getStatus()).isEqualTo(302);
+        assertThat(first.getRedirectedUrl()).doesNotContain(nonce, "17987654321");
+        assertThat(submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getRedirectedUrl())
+                .isEqualTo(first.getRedirectedUrl());
+        assertThat(submit(client, data, "confirmar", nonce, "Outro").getResponse().getStatus()).isEqualTo(400);
+        assertThat(submit(browser(), data, "confirmar", nonce, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        assertThat(submit(client, other, "confirmar", nonce, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        assertThat(submit(client, data, "confirmar", null, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        assertThat(attempts(other)).isZero();
+        assertThat(attempts(data)).isOne();
+        assertThat(submit(client, data, "confirmar", different, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        assertThat(attempts(data)).isEqualTo(2);
+        assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isOne();
+    }
+
+    @Test
+    void secondPostFinishesCommittedAdmissionBeforeFirstResumes() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        configure(data, true, 60);
+        var client = browser();
+        String nonce = review(client, data);
+        var paused = new java.util.concurrent.CountDownLatch(1);
+        var resume = new java.util.concurrent.CountDownLatch(1);
+        var original = new ThreadLocal<Boolean>();
+        var manager = (org.springframework.transaction.ConfigurableTransactionManager) transactionManager;
+        var listener = new org.springframework.transaction.TransactionExecutionListener() {
+            @Override
+            public void afterCommit(org.springframework.transaction.TransactionExecution tx, Throwable failure) {
+                if (original.get() == null || attempts(data) == 0) return;
+                original.remove();
+                paused.countDown();
+                try {
+                    assertThat(resume.await(15, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException ex) {
+                    throw new AssertionError(ex);
+                }
+            }
+        };
+        var pool = Executors.newSingleThreadExecutor();
+        manager.addListener(listener);
+        try {
+            var first = pool.submit(() -> {
+                original.set(true);
+                return submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getRedirectedUrl();
+            });
+            assertThat(paused.await(15, TimeUnit.SECONDS)).isTrue();
+            assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isZero();
+            var second = submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse();
+            resume.countDown();
+            assertThat(second.getStatus()).isEqualTo(302);
+            assertThat(first.get(15, TimeUnit.SECONDS)).isEqualTo(second.getRedirectedUrl());
+            assertThat(attempts(data)).isOne();
+            assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isOne();
+        } finally {
+            resume.countDown();
+            pool.shutdownNow();
+            manager.getTransactionExecutionListeners().remove(listener);
+        }
+    }
+
+    @Test
+    void expiredOrMissingNonceCannotRecreateAfterCleanup() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        var client = browser();
+        var form = new PublicBookingForm(data.serviceId(), data.professionalId(), NINE.toLocalDate(),
+                NINE.toLocalTime(), "Cliente Teste", "17987654321", "");
+        String expired = BookingReviews.issue(client.session(), data.establishmentId(), form, clock.instant().minusSeconds(1800));
+        jdbc.update("""
+                insert into booking_submissions(establishment_id, digest, admitted, created_at)
+                select ?, cast(n as text), true, current_timestamp - interval '25 hours' from generate_series(1,101) n
+                """, data.establishmentId());
+        assertThat(confirm(data, "17987654322", "", 1)).isEqualTo(302);
+        assertThat(jdbc.queryForObject("select count(*) from booking_submissions where establishment_id=?",
+                Integer.class, data.establishmentId())).isEqualTo(2);
+        assertThat(submit(client, data, "confirmar", expired, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        assertThat(submit(client, data, "confirmar", null, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        assertThat(attempts(data)).isOne();
+        assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isZero();
+    }
+
+    @Test
+    void deniedSubmissionStaysDeniedAfterQuotaResets() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        var client = browser();
+        String nonce = review(client, data);
+        jdbc.update("update establishment_settings set max_attempts_per_phone_hour=1 where establishment_id=?",
+                data.establishmentId());
+        assertThat(confirm(data, "17987654321", "honeypot", 1)).isEqualTo(400);
+        assertThat(submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        jdbc.update("update booking_attempts set created_at=current_timestamp - interval '2 hours' where establishment_id=?",
+                data.establishmentId());
+        assertThat(submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        assertThat(attempts(data)).isEqualTo(2);
+        assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isZero();
     }
 
     private BookingData bookingData() {
