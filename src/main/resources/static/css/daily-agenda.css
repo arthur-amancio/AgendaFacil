@@ -49,6 +49,27 @@
   display: block;
 }
 
+.panel-menu-disclosure { display: contents; }
+.panel-menu-disclosure > summary { display: none; }
+.daily-agenda-card:focus { outline: 3px solid #2563eb; outline-offset: 3px; }
+
+@media (max-width: 900px) {
+  .daily-header { padding: .75rem 0 1rem; margin-bottom: .75rem; gap: .75rem; }
+  .daily-header .header-actions { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: .5rem; }
+  .daily-header .header-actions > .btn { width: auto; min-height: 44px; }
+  .daily-header .header-actions > .btn.primary { grid-column: 1 / -1; }
+  .daily-agenda-card { scroll-margin-top: .5rem; }
+}
+
+@media (max-width: 460px) {
+  .daily-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .daily-navigation .btn { width: auto; padding-inline: .4rem; font-size: .9rem; }
+  .daily-date-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+  .daily-date-form label { min-width: 0; }
+  .daily-date-form input { width: 100%; }
+  .daily-date-form .btn { width: auto; }
+}
+
 @media (max-width: 420px) {
   .daily-item {
     grid-template-columns: auto minmax(0, 1fr);

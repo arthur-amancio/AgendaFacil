@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title th:text="${establishment.name} + ' · AgendaFácil Pro'">AgendaFácil Pro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/public-hero-barber.css}">
 </head>
 <body class="public public-booking">
 <main class="shell public-booking-shell">
@@ -23,16 +24,17 @@
     </ol>
   </nav>
 
-  <section class="hero public-hero" aria-labelledby="establishment-name">
+  <section class="hero public-hero barber-hero" aria-labelledby="establishment-name">
     <div class="public-hero-copy">
       <span class="eyebrow">Agendamento online</span>
       <h1 id="establishment-name" th:text="${establishment.name}">AgendaFácil Demo</h1>
       <p th:text="${establishment.description ?: 'Escolha um serviço e encontre o melhor horário para você.'}">Escolha um serviço e encontre o melhor horário para você.</p>
+      <div class="public-location" th:if="${establishment.city != null and not #strings.isEmpty(establishment.city)}">
+        <span>Atendimento em</span>
+        <strong th:text="${establishment.city}">Cidade</strong>
+      </div>
     </div>
-    <div class="public-location" th:if="${establishment.city != null and not #strings.isEmpty(establishment.city)}">
-      <span>Atendimento em</span>
-      <strong th:text="${establishment.city}">Cidade</strong>
-    </div>
+    <span class="barber-hero-caption">Imagem ilustrativa</span>
   </section>
 
   <section class="card booking-main-card" aria-labelledby="services-title">
