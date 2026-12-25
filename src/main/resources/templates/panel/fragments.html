@@ -10,6 +10,8 @@
     </div>
   </div>
 
+  <details class="panel-menu-disclosure">
+    <summary aria-label="Abrir menu do painel">Menu <span aria-hidden="true">⌄</span></summary>
   <nav class="side-nav" aria-label="Menu do painel">
     <a th:href="@{/panel}" th:classappend="${activePage == 'dashboard' ? ' active' : ''}" th:aria-current="${activePage == 'dashboard' ? 'page' : null}">Agenda do dia</a>
     <a th:href="@{/panel/agenda}" th:classappend="${activePage == 'agenda' ? ' active' : ''}" th:aria-current="${activePage == 'agenda' ? 'page' : null}">Agenda</a>
@@ -32,6 +34,7 @@
       <button class="btn danger-outline full" type="submit">Sair</button>
     </form>
   </div>
+  </details>
 </aside>
 
 <div th:fragment="flash">
