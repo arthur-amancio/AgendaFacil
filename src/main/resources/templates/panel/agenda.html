@@ -48,7 +48,7 @@
         <article class="calendar-column" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == selectedDate ? ' is-selected' : '')}">
           <header class="calendar-column-head">
             <a th:href="@{/panel(date=${day.date})}" th:aria-current="${day.date == todayDate ? 'date' : null}"><span th:text="${day.label}">Seg</span><strong th:text="${#temporals.format(day.date, 'dd/MM')}">01/01</strong></a>
-            <a class="calendar-day-action" th:href="@{/panel(date=${day.date})}" th:aria-label="|Abrir agenda de ${#temporals.format(day.date, 'dd/MM')}|">+</a>
+            <a class="calendar-day-action" th:href="@{/panel(date=${day.date})}" th:aria-label="|Abrir agenda de ${#temporals.format(day.date, 'dd/MM')}|">›</a>
           </header>
           <div class="calendar-events" th:if="${not #lists.isEmpty(day.appointments)}">
             <a class="calendar-event" th:each="appt : ${day.appointments}" th:classappend="${appt.status.name() == 'PENDING_APPROVAL' ? ' is-pending' : ' is-confirmed'}" th:href="@{/panel/appointments/{id}(id=${appt.id},date=${day.date})}">
