@@ -259,9 +259,27 @@ async function run() {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
             await noOverflow(page, 'weekly calendar at ' + width + 'px');
             assert.equal(await page.locator('.calendar-column.is-selected').count(), 1);
+            assert.equal(await page.locator('.calendar-day').count(), 7);
+            if (width <= 700) {
+                const chipsFit = await page.locator('.calendar-day').evaluateAll((chips) => chips.every((chip) =>
+                    chip.scrollWidth <= chip.clientWidth + 1
+                    && chip.querySelector('strong').scrollWidth <= chip.querySelector('strong').clientWidth + 1));
+                assert.equal(chipsFit, true, 'Compact day labels must fit without wrapping or clipping');
+                const navFits = await page.locator('.calendar-navigation .btn').evaluateAll((buttons) => buttons.every((button) =>
+                    getComputedStyle(button).whiteSpace === 'nowrap'
+                    && button.scrollWidth <= button.clientWidth + 1));
+                assert.equal(navFits, true, 'Week navigation labels must remain unbroken');
+            }
             await captureEvidence(page, 'panel-week-' + width);
         }
         await page.setViewportSize({ width: 390, height: 844 });
+        const filterDetails = page.locator('.calendar-filter-details');
+        assert.equal(await filterDetails.evaluate((details) => details.open), false,
+            'Detailed filters should be collapsed by default on mobile');
+        await filterDetails.locator('summary').click();
+        assert.equal(await filterDetails.locator('[name=endDate]').inputValue(), nextDate(chosenDate, 2));
+        assert.equal(await filterDetails.locator('[name=professionalId]').inputValue(), professionalId);
+        assert.ok(await filterDetails.locator('.table-wrap').isVisible());
         const nextWeekHref = await page.getByRole('link', { name: 'Próxima semana' }).getAttribute('href');
         await page.goto(new URL(nextWeekHref, base).href);
         assert.equal(new URL(page.url()).searchParams.get('calendarStart'), nextDate(chosenDate, 7));
