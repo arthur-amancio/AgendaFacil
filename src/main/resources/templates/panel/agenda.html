@@ -23,7 +23,7 @@
       <div class="header-actions">
         <a class="btn primary" th:href="@{/panel/appointments/new(date=${selectedDate})}">Novo agendamento</a>
         <a class="btn secondary" th:href="@{/panel/copy-slots(date=${selectedDate})}">Copiar horários</a>
-        <a class="btn secondary" th:href="@{/panel/time-blocks(date=${weekStart},novo=true)}">Bloquear horário</a>
+        <a class="btn secondary" th:href="@{/panel/time-blocks(date=${selectedDate},novo=true)}">Bloquear horário</a>
       </div>
     </header>
 
