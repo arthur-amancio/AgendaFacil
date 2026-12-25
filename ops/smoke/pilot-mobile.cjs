@@ -255,11 +255,14 @@ async function run() {
         const selectedDayHref = await page.locator('.calendar-day').first().getAttribute('href');
         await page.goto(new URL(selectedDayHref, base).href);
         assert.equal(new URL(page.url()).searchParams.get('selectedDate'), chosenDate);
+        const filterDetails = page.locator('.calendar-filter-details');
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
             await noOverflow(page, 'weekly calendar at ' + width + 'px');
             assert.equal(await page.locator('.calendar-column.is-selected').count(), 1);
             assert.equal(await page.locator('.calendar-day').count(), 7);
+            assert.equal(await filterDetails.locator('summary').isVisible(), true,
+                'Filter disclosure must remain visible at ' + width + 'px');
             if (width <= 700) {
                 const chipsFit = await page.locator('.calendar-day').evaluateAll((chips) => chips.every((chip) =>
                     chip.scrollWidth <= chip.clientWidth + 1
@@ -272,14 +275,19 @@ async function run() {
             }
             await captureEvidence(page, 'panel-week-' + width);
         }
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            assert.equal(await filterDetails.evaluate((details) => details.open), false,
+                'Detailed filters should start collapsed at ' + width + 'px');
+            await filterDetails.locator('summary').click();
+            assert.ok(await filterDetails.locator('[name=endDate]').isVisible());
+            assert.equal(await filterDetails.locator('[name=endDate]').inputValue(), nextDate(chosenDate, 2));
+            assert.equal(await filterDetails.locator('[name=professionalId]').inputValue(), professionalId);
+            assert.ok(await filterDetails.locator('.table-wrap, .empty-state').isVisible());
+            await filterDetails.locator('summary').click();
+        }
         await page.setViewportSize({ width: 390, height: 844 });
-        const filterDetails = page.locator('.calendar-filter-details');
-        assert.equal(await filterDetails.evaluate((details) => details.open), false,
-            'Detailed filters should be collapsed by default on mobile');
         await filterDetails.locator('summary').click();
-        assert.equal(await filterDetails.locator('[name=endDate]').inputValue(), nextDate(chosenDate, 2));
-        assert.equal(await filterDetails.locator('[name=professionalId]').inputValue(), professionalId);
-        assert.ok(await filterDetails.locator('.table-wrap').isVisible());
         const nextWeekHref = await page.getByRole('link', { name: 'Próxima semana' }).getAttribute('href');
         await page.goto(new URL(nextWeekHref, base).href);
         assert.equal(new URL(page.url()).searchParams.get('calendarStart'), nextDate(chosenDate, 7));
