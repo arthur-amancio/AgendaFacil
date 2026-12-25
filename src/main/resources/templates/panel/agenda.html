@@ -44,6 +44,43 @@
           <span th:text="${day.label}">Seg</span><strong th:text="${#temporals.format(day.date, 'dd')}">01</strong><small aria-hidden="true"><span th:text="${#lists.size(day.appointments)}">0</span></small>
         </a>
       </div>
+      <div class="calendar-timegrid" aria-label="Agenda semanal alinhada por horário de início">
+        <table class="calendar-timegrid-table">
+          <caption>Atendimentos da semana por horário de início. O intervalo completo aparece em cada atendimento.</caption>
+          <thead>
+            <tr>
+              <th class="calendar-timegrid-axis" scope="col">Início</th>
+              <th scope="col" th:each="day : ${calendarWeek.days}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == selectedDate ? ' is-selected' : '')}">
+                <a class="calendar-timegrid-day-link" th:href="@{/panel(date=${day.date})}" th:aria-current="${day.date == todayDate ? 'date' : null}">
+                  <span th:text="${day.label}">Seg</span>
+                  <strong th:text="${#temporals.format(day.date, 'dd/MM')}">01/01</strong>
+                </a>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:if="${#lists.isEmpty(calendarWeek.rows)}">
+              <td colspan="8" class="calendar-timegrid-empty">Nenhum atendimento confirmado ou pendente nesta semana.</td>
+            </tr>
+            <tr th:each="row : ${calendarWeek.rows}">
+              <th class="calendar-timegrid-axis" scope="row" th:text="${#temporals.format(row.time, 'HH:mm')}">09:00</th>
+              <td class="calendar-timegrid-cell" th:each="cell, dayStat : ${row.cells}">
+                <a class="calendar-grid-event" th:each="appt : ${cell.appointments}"
+                   th:classappend="${appt.status.name() == 'PENDING_APPROVAL' ? ' is-pending' : ' is-confirmed'}"
+                   th:href="@{/panel/appointments/{id}(id=${appt.id},date=${calendarWeek.days[dayStat.index].date})}"
+                   th:aria-label="|${#temporals.format(appt.startAt, 'HH:mm')} até ${#temporals.format(appt.endAt, 'HH:mm')}, ${appt.displayAttendeeName}, ${appt.serviceItem.name}, ${@view.statusLabel(appt.status)}|">
+                  <time th:datetime="${appt.startAt}" th:text="|${#temporals.format(appt.startAt, 'HH:mm')}–${#temporals.format(appt.endAt, 'HH:mm')}|">09:00–09:30</time>
+                  <strong class="calendar-grid-event-name" th:text="${appt.displayAttendeeName}">Pessoa atendida</strong>
+                  <small th:text="${appt.serviceItem.name}">Serviço</small>
+                  <span class="badge" th:classappend="${@view.badgeClass(appt.status)}" th:text="${@view.statusLabel(appt.status)}">Status</span>
+                </a>
+                <span class="calendar-timegrid-empty-cell" th:if="${#lists.isEmpty(cell.appointments)}" aria-hidden="true"></span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <div class="calendar-week" aria-label="Agenda semanal">
         <article class="calendar-column" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == selectedDate ? ' is-selected' : '')}">
           <header class="calendar-column-head">
