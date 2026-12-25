@@ -24,7 +24,7 @@
       </div>
     </header>
     <div th:replace="~{panel/fragments :: flash}"></div>
-    <section class="admin-card daily-agenda-card" id="daily-agenda" tabindex="-1" aria-labelledby="daily-agenda-title">
+    <section class="admin-card daily-agenda-card" id="daily-agenda" tabindex="-1" aria-labelledby="daily-agenda-title" aria-describedby="daily-agenda-date">
       <nav class="daily-navigation" aria-label="Escolher dia da agenda">
         <a class="btn secondary" th:href="@{|/panel?date=${previousDate}#daily-agenda|}">Dia anterior</a>
         <a class="btn secondary" th:href="@{|/panel#daily-agenda|}">Hoje</a>
@@ -47,9 +47,14 @@
           </p>
         </form>
       </details>
-      <div class="section-title">
-        <h2 id="daily-agenda-title">Agendamentos</h2>
-        <span th:text="${#lists.size(dayRows)}">0</span>
+      <div class="section-title daily-results-title">
+        <div>
+          <h2 id="daily-agenda-title">Agendamentos</h2>
+          <p class="daily-results-date" id="daily-agenda-date">Data selecionada: <time th:datetime="${selectedDate}" th:text="${#temporals.format(selectedDate, 'dd/MM/yyyy')}">24/06/2026</time></p>
+        </div>
+        <span class="daily-results-count" th:with="count=${#lists.size(dayRows)}"
+              th:aria-label="|${count} ${count == 1 ? 'agendamento' : 'agendamentos'}|"
+              th:text="${count}">0</span>
       </div>
       <ul class="daily-list" th:unless="${#lists.isEmpty(dayRows)}">
         <li th:each="row : ${dayRows}">
