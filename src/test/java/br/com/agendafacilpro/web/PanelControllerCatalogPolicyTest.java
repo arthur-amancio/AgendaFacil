@@ -85,6 +85,36 @@ class PanelControllerCatalogPolicyTest {
     }
 
     @Test
+    void weekNavigationUsesSelectedStartAndPreservesFilters() {
+        LocalDate filterStart = LocalDate.of(2030, 1, 1);
+        LocalDate filterEnd = LocalDate.of(2030, 1, 3);
+        LocalDate calendarStart = LocalDate.of(2030, 1, 8);
+        LocalDate selected = LocalDate.of(2030, 1, 10);
+        ExtendedModelMap model = new ExtendedModelMap();
+
+        DashboardService fakeDashboard = mock(DashboardService.class);
+        when(fakeDashboard.data(org.mockito.ArgumentMatchers.eq(1L), any(DashboardService.Filter.class)))
+                .thenReturn(new DashboardService.Data(java.util.List.of(), java.util.List.of(), java.util.List.of(),
+                        java.util.List.of(), java.util.List.of(), java.util.List.of()));
+        PanelController panel = new PanelController(current, fakeDashboard, appointments, services, professionals,
+                blocks, customers, settings, businessHours, clock);
+        String view = panel.agenda(filterStart, filterEnd, 7L,
+                br.com.agendafacilpro.domain.AppointmentStatus.PENDING_APPROVAL, calendarStart, selected, model);
+
+        assertThat(view).isEqualTo("panel/agenda");
+        assertThat(model.get("weekStart")).isEqualTo(calendarStart);
+        assertThat(model.get("selectedDate")).isEqualTo(selected);
+        assertThat(model.get("next7Date")).isEqualTo(calendarStart.plusDays(6));
+        assertThat(model.get("previousWeekStart")).isEqualTo(calendarStart.minusWeeks(1));
+        assertThat(model.get("nextWeekStart")).isEqualTo(calendarStart.plusWeeks(1));
+        assertThat(((DashboardService.Filter) model.get("filter")).startDate()).isEqualTo(filterStart);
+        assertThat(((DashboardService.Filter) model.get("filter")).endDate()).isEqualTo(filterEnd);
+        assertThat(((DashboardService.Filter) model.get("filter")).professionalId()).isEqualTo(7L);
+        assertThat(((DashboardService.Filter) model.get("filter")).status())
+                .isEqualTo(br.com.agendafacilpro.domain.AppointmentStatus.PENDING_APPROVAL);
+    }
+
+    @Test
     void weeklyHoursUpdateUsesAuthenticatedEstablishment() {
         WeeklyBusinessHoursForm form = new WeeklyBusinessHoursForm();
         form.setHours(Arrays.stream(DayOfWeek.values()).map(day -> {

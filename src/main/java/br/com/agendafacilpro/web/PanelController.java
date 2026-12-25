@@ -86,16 +86,26 @@ public class PanelController {
                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
                   @RequestParam(required = false) Long professionalId,
                   @RequestParam(required = false) AppointmentStatus status,
+                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate calendarStart,
+                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate selectedDate,
                   Model model) {
         AppUser u = shell(model, "agenda", "Agenda", "Visualize o dia e a semana com filtros por profissional e status.");
         Long est = u.getEstablishment().getId();
+        LocalDate weekStart = calendarStart != null ? calendarStart : (startDate != null ? startDate : LocalDate.now(clock));
+        LocalDate weekEnd = weekStart.plusDays(6);
+        LocalDate activeDate = selectedDate != null && !selectedDate.isBefore(weekStart) && !selectedDate.isAfter(weekEnd)
+                ? selectedDate : weekStart;
         DashboardService.Filter filter = filter(startDate, endDate, professionalId, status);
-        model.addAttribute("dashboard", dashboard.data(est, filter));
+        model.addAttribute("dashboard", dashboard.data(est, filter, weekStart));
         model.addAttribute("professionals", professionals.findByEstablishmentIdOrderByActiveDescSortOrderAscNameAsc(est));
         model.addAttribute("statuses", AppointmentStatus.values());
         model.addAttribute("filter", filter);
         model.addAttribute("todayDate", LocalDate.now(clock));
-        model.addAttribute("next7Date", LocalDate.now(clock).plusDays(6));
+        model.addAttribute("weekStart", weekStart);
+        model.addAttribute("selectedDate", activeDate);
+        model.addAttribute("previousWeekStart", weekStart.minusWeeks(1));
+        model.addAttribute("nextWeekStart", weekStart.plusWeeks(1));
+        model.addAttribute("next7Date", weekEnd);
         return "panel/agenda";
     }
 

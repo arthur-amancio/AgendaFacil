@@ -20,8 +20,8 @@ assert.equal(email, 'admin@demo.local', 'Use only the seeded demo admin');
 const suffix = String(Date.now()).slice(-7);
 const contact = '1198' + suffix;
 const originalName = 'Teste Inicial ' + suffix;
-const publicName = 'Teste Público ' + suffix;
-const manualName = 'Teste Balcão ' + suffix;
+const publicName = 'Teste Público - Cliente de demonstração com sobrenome extenso ' + suffix;
+const manualName = 'Atendimento no balcão com nome comprido ' + suffix;
 
 function nextDate(iso, days) {
     const date = new Date(iso + 'T12:00:00Z');
@@ -222,6 +222,85 @@ async function run() {
         assert.equal(await page.locator('.daily-item').filter({ hasText: publicName }).count(), 1,
             'A shared contact must not rename an earlier booking');
         mobilePage(page, phase);
+
+        phase = 'weekly calendar navigation';
+        const weekUrl = new URL('/panel/agenda', base);
+        weekUrl.searchParams.set('startDate', chosenDate);
+        weekUrl.searchParams.set('endDate', nextDate(chosenDate, 2));
+        weekUrl.searchParams.set('calendarStart', chosenDate);
+        weekUrl.searchParams.set('selectedDate', chosenDate);
+        weekUrl.searchParams.set('professionalId', professionalId);
+        await page.goto(weekUrl.href);
+        assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
+        assert.equal(await page.locator('.calendar-column').count(), 7);
+        assert.equal(await page.locator('.calendar-event').filter({ hasText: publicName }).count(), 1);
+        assert.equal(await page.locator('.calendar-event').filter({ hasText: manualName }).count(), 1);
+        assert.equal(await page.locator('.calendar-event.badge').count(), 0, 'Event cards must not inherit badge layout');
+        for (const event of await page.locator('.calendar-event').all()) {
+            const textFits = await event.evaluate((card) =>
+                [...card.querySelectorAll('.calendar-event-name, small')].every((node) =>
+                    node.scrollWidth <= node.clientWidth + 1 && getComputedStyle(node).whiteSpace !== 'nowrap'));
+            assert.equal(textFits, true, 'Event names and services must wrap inside the card');
+        }
+        assert.equal(new URL(page.url()).searchParams.get('endDate'), nextDate(chosenDate, 2));
+        const secondDayHref = await page.locator('.calendar-day').nth(2).getAttribute('href');
+        await page.goto(new URL(secondDayHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('calendarStart'), chosenDate);
+        assert.equal(new URL(page.url()).searchParams.get('selectedDate'), nextDate(chosenDate, 2));
+        assert.equal(new URL(page.url()).searchParams.get('endDate'), nextDate(chosenDate, 2));
+        assert.equal(await page.locator('.calendar-column.is-selected').count(), 1);
+        assert.match(await page.getByRole('link', { name: 'Novo agendamento', exact: true }).getAttribute('href'), new RegExp('date=' + nextDate(chosenDate, 2)));
+        assert.match(await page.getByRole('link', { name: 'Copiar horários', exact: true }).getAttribute('href'), new RegExp('date=' + nextDate(chosenDate, 2)));
+        assert.match(await page.getByRole('link', { name: 'Bloquear horário', exact: true }).getAttribute('href'), new RegExp('date=' + nextDate(chosenDate, 2)));
+        const selectedDayHref = await page.locator('.calendar-day').first().getAttribute('href');
+        await page.goto(new URL(selectedDayHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('selectedDate'), chosenDate);
+        const filterDetails = page.locator('.calendar-filter-details');
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await noOverflow(page, 'weekly calendar at ' + width + 'px');
+            assert.equal(await page.locator('.calendar-column.is-selected').count(), 1);
+            assert.equal(await page.locator('.calendar-day').count(), 7);
+            assert.equal(await filterDetails.locator('summary').isVisible(), true,
+                'Filter disclosure must remain visible at ' + width + 'px');
+            if (width <= 700) {
+                const chipsFit = await page.locator('.calendar-day').evaluateAll((chips) => chips.every((chip) =>
+                    chip.scrollWidth <= chip.clientWidth + 1
+                    && chip.querySelector('strong').scrollWidth <= chip.querySelector('strong').clientWidth + 1));
+                assert.equal(chipsFit, true, 'Compact day labels must fit without wrapping or clipping');
+                const navFits = await page.locator('.calendar-navigation .btn').evaluateAll((buttons) => buttons.every((button) =>
+                    getComputedStyle(button).whiteSpace === 'nowrap'
+                    && button.scrollWidth <= button.clientWidth + 1));
+                assert.equal(navFits, true, 'Week navigation labels must remain unbroken');
+            }
+            await captureEvidence(page, 'panel-week-' + width);
+        }
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            assert.equal(await filterDetails.evaluate((details) => details.open), false,
+                'Detailed filters should start collapsed at ' + width + 'px');
+            await filterDetails.locator('summary').click();
+            assert.ok(await filterDetails.locator('[name=endDate]').isVisible());
+            assert.equal(await filterDetails.locator('[name=endDate]').inputValue(), nextDate(chosenDate, 2));
+            assert.equal(await filterDetails.locator('[name=professionalId]').inputValue(), professionalId);
+            assert.ok(await filterDetails.locator('.table-wrap, .empty-state').isVisible());
+            await filterDetails.locator('summary').click();
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await filterDetails.locator('summary').click();
+        const nextWeekHref = await page.getByRole('link', { name: 'Próxima semana' }).getAttribute('href');
+        await page.goto(new URL(nextWeekHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('calendarStart'), nextDate(chosenDate, 7));
+        assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
+        assert.equal(new URL(page.url()).searchParams.get('endDate'), nextDate(chosenDate, 2));
+        const previousWeekHref = await page.getByRole('link', { name: 'Semana anterior' }).getAttribute('href');
+        await page.goto(new URL(previousWeekHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('calendarStart'), chosenDate);
+        assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
+        const weekEvent = page.locator('.calendar-event').filter({ hasText: publicName }).first();
+        await clickNav(page, weekEvent, /\/panel\/appointments\/\d+/);
+        await clickNav(page, page.getByRole('link', { name: 'Voltar para o dia' }), /\/panel\?date=/);
+        assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
 
         phase = 'copy slot selection';
         await clickNav(page, page.getByRole('link', { name: 'Copiar horários' }), /\/panel\/copy-slots/);
