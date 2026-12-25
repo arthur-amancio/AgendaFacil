@@ -143,14 +143,14 @@ public class AppointmentService {
      */
     @Transactional(propagation = Propagation.NEVER)
     public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot) {
-        return create(est, serviceId, professionalId, date, time, name, phone, ip, honeypot, null);
+        return create(est, serviceId, professionalId, date, time, name, phone, ip, honeypot, null, null);
     }
 
     @Transactional(propagation = Propagation.NEVER)
     public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date,
-                              LocalTime time, String name, String phone, String ip, String honeypot, String digest) {
+                              LocalTime time, String name, String phone, String ip, String honeypot, String digest, String browser) {
         String attendeeName = validatedAttendeeName(name);
-        BookingGuardService.Decision decision = admit(est, phone, ip, honeypot, digest);
+        BookingGuardService.Decision decision = admit(est, phone, ip, honeypot, digest, browser);
         if (!decision.allowed()) throw new InvalidRequestException(decision.message());
 
         return transactions.execute(status -> {
@@ -171,7 +171,7 @@ public class AppointmentService {
         });
     }
 
-    BookingGuardService.Decision admit(Establishment est, String phone, String ip, String honeypot, String digest) {
+    BookingGuardService.Decision admit(Establishment est, String phone, String ip, String honeypot, String digest, String browser) {
         return transactions.execute(status -> {
             appointments.lockEstablishmentSchedule(est.getId());
             if (digest != null) {
@@ -181,6 +181,15 @@ public class AppointmentService {
                     return new BookingGuardService.Decision(existing.get().getAdmitted(),
                             "Revise o pedido novamente.", PhoneNormalizer.digitsWithoutBrazilCountryCode(phone));
                 }
+            }
+            appointments.pruneBudgets();
+            var settings = settingsService.forEstablishment(est);
+            if (settings.isAttemptBudgetEnabled() && (browser == null || digest == null
+                    || !appointments.reserveBudget(est.getId(), browser, settings.getTenantLimit(),
+                            settings.getSessionLimit(), settings.getBudgetMinutes()))) {
+                // No admission or claim. The same valid review can retry after the fixed window.
+                return new BookingGuardService.Decision(false,
+                        "Não foi possível enviar agora. Tente mais tarde ou fale com a loja pelo WhatsApp.", "");
             }
             var decision = guard.check(est, phone, ip, honeypot);
             if (digest != null) appointments.claim(est.getId(), digest, decision.allowed());

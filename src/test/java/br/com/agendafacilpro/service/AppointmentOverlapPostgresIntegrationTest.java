@@ -561,7 +561,7 @@ class AppointmentOverlapPostgresIntegrationTest {
 
     private void configure(BookingData data, boolean enabled, Integer minutes) {
         settingsService.update(establishment(data),
-                new EstablishmentSettingsForm(false, 5, 3, 3, 10, 2, 3, 24, 120, true, enabled, minutes));
+                new EstablishmentSettingsForm(false, 5, 3, 3, 10, 2, 3, 24, 120, true, enabled, minutes, false, null, null, null));
     }
 
     private long pendingId(BookingData data) {
@@ -692,7 +692,7 @@ class AppointmentOverlapPostgresIntegrationTest {
     void secondPostFinishesCommittedAdmissionBeforeFirstResumes() throws Exception {
         var data = bookingData();
         enableBooking(data);
-        configure(data, true, 60);
+        budget(data, 1, 1);
         var client = browser();
         String nonce = review(client, data);
         var paused = new java.util.concurrent.CountDownLatch(1);
@@ -725,6 +725,7 @@ class AppointmentOverlapPostgresIntegrationTest {
             resume.countDown();
             assertThat(second.getStatus()).isEqualTo(302);
             assertThat(first.get(15, TimeUnit.SECONDS)).isEqualTo(second.getRedirectedUrl());
+            assertThat(spent(data)).isOne();
             assertThat(attempts(data)).isOne();
             assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isOne();
         } finally {
@@ -759,6 +760,7 @@ class AppointmentOverlapPostgresIntegrationTest {
     void deniedSubmissionStaysDeniedAfterQuotaResets() throws Exception {
         var data = bookingData();
         enableBooking(data);
+        budget(data, 3, 3);
         var client = browser();
         String nonce = review(client, data);
         jdbc.update("update establishment_settings set max_attempts_per_phone_hour=1 where establishment_id=?",
@@ -768,8 +770,124 @@ class AppointmentOverlapPostgresIntegrationTest {
         jdbc.update("update booking_attempts set created_at=current_timestamp - interval '2 hours' where establishment_id=?",
                 data.establishmentId());
         assertThat(submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+        assertThat(spent(data)).isEqualTo(2);
         assertThat(attempts(data)).isEqualTo(2);
         assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isZero();
+    }
+
+    private void budget(BookingData data, Integer session, Integer shop) {
+        settingsService.update(establishment(data), new EstablishmentSettingsForm(false, 5, 3, 3, 10,
+                2, 3, 24, 120, true, true, 120, true, session, shop, 5));
+    }
+
+    private int spent(BookingData data) {
+        return jdbc.queryForObject("select used from booking_budgets where establishment_id=? and scope_key='tenant'",
+                Integer.class, data.establishmentId());
+    }
+
+    @Test
+    void sameNetworkSessionsAndShopsHaveIndependentBudgets() throws Exception {
+        var a = bookingData();
+        var b = bookingData();
+        enableBooking(a);
+        enableBooking(b);
+        budget(a, 1, 2);
+        budget(b, 1, 2);
+        var family = browser();
+        var neighbor = browser();
+        String first = review(family, a);
+        String retry = review(family, a);
+        String another = review(neighbor, a);
+        String elsewhere = review(family, b);
+        var receipt = submit(family, a, "confirmar", first, "Cliente Teste").getResponse();
+        assertThat(receipt.getStatus()).isEqualTo(302);
+        configure(a, false, null);
+        assertThat(submit(family, a, "confirmar", first, "Cliente Teste").getResponse().getRedirectedUrl())
+                .isEqualTo(receipt.getRedirectedUrl());
+        budget(a, 1, 2);
+        assertThat(submit(family, a, "confirmar", retry, "Cliente Teste").getResponse().getContentAsString())
+                .contains("WhatsApp");
+        assertThat(spent(a)).isOne();
+        assertThat(attempts(a)).isOne();
+        appointmentService.reject(pendingId(a), a.establishmentId());
+        assertThat(submit(neighbor, a, "confirmar", another, "Cliente Teste").getResponse().getStatus()).isEqualTo(302);
+        assertThat(submit(family, b, "confirmar", elsewhere, "Cliente Teste").getResponse().getStatus()).isEqualTo(302);
+        assertThat(spent(a)).isEqualTo(2);
+        assertThat(spent(b)).isOne();
+        var manual = new ManualAppointmentRequest("Manual", "17987654321", a.serviceId(), a.professionalId(),
+                NINE.toLocalDate(), NINE.plusHours(2).toLocalTime(), null, false);
+        assertThat(appointmentService.createManual(establishment(a), null, manual).getStatus())
+                .isEqualTo(AppointmentStatus.CONFIRMED);
+        assertThat(spent(a)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+                select count(distinct scope_key) from booking_budgets where establishment_id in (?,?)
+                and scope_key ~ '^[0-9a-f]{64}$'
+                """, Integer.class, a.establishmentId(), b.establishmentId())).isEqualTo(3);
+    }
+
+    @Test
+    void concurrentLastAdmissionAndTemporaryDenialDoNotExtendWindow() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        budget(data, 1, 1);
+        var a = browser();
+        var b = browser();
+        String one = review(a, data);
+        String two = review(b, data);
+        var barrier = new CyclicBarrier(2);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var left = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return submit(a, data, "confirmar", one, "Cliente Teste").getResponse().getStatus();
+            });
+            var right = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return submit(b, data, "confirmar", two, "Cliente Teste").getResponse().getStatus();
+            });
+            assertThat(List.of(left.get(15, TimeUnit.SECONDS), right.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(302, 400);
+            Browser loser = left.get() == 400 ? a : b;
+            String nonce = loser == a ? one : two;
+            var query = "select max(expires_at) from booking_budgets where establishment_id=?";
+            var deadline = jdbc.queryForObject(query, java.sql.Timestamp.class, data.establishmentId());
+            for (int i = 0; i < 2; i++) {
+                var response = submit(loser, data, "confirmar", nonce, "Cliente Teste").getResponse();
+                assertThat(response.getStatus()).isEqualTo(400);
+                assertThat(response.getContentAsString()).contains("Tente mais tarde");
+            }
+            assertThat(jdbc.queryForObject(query, java.sql.Timestamp.class, data.establishmentId())).isEqualTo(deadline);
+            assertThat(jdbc.queryForObject("select count(*) from booking_budgets where establishment_id=?",
+                    Integer.class, data.establishmentId())).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select count(*) from booking_submissions where establishment_id=?",
+                    Integer.class, data.establishmentId())).isOne();
+            assertThat(spent(data)).isOne();
+            assertThat(attempts(data)).isOne();
+            appointmentService.reject(pendingId(data), data.establishmentId());
+            jdbc.update("update booking_budgets set expires_at=current_timestamp where establishment_id=?", data.establishmentId());
+            assertThat(submit(loser, data, "confirmar", nonce, "Cliente Teste").getResponse().getStatus()).isEqualTo(302);
+            assertThat(spent(data)).isOne();
+            assertThat(attempts(data)).isEqualTo(2);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void budgetValidationAndBoundedCleanup() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        assertThatThrownBy(() -> budget(data, null, 2)).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> budget(data, 3, 2)).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> jdbc.update("update establishment_settings set attempt_budget_enabled=true where establishment_id=?",
+                data.establishmentId())).isInstanceOf(DataAccessException.class);
+        jdbc.update("""
+                insert into booking_budgets(establishment_id,scope_key,expires_at,used)
+                select ?, lpad(n::text,64,'0'), current_timestamp - interval '1 minute', 1 from generate_series(1,101) n
+                """, data.establishmentId());
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
+        assertThat(jdbc.queryForObject("select count(*) from booking_budgets where establishment_id=?",
+                Integer.class, data.establishmentId())).isOne();
     }
 
     private BookingData bookingData() {

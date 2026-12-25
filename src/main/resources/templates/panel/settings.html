@@ -93,6 +93,20 @@
             Quantas tentativas por acesso em uma hora?
             <input name="maxAttemptsPerIpHour" type="number" min="1" max="200" th:value="${settings.maxAttemptsPerIpHour}" required>
           </label>
+          <label class="check-line">
+            <input name="attemptBudgetEnabled" type="checkbox" value="true" th:checked="${settings.attemptBudgetEnabled}">
+            <span>Limitar envios por sessão e por loja</span>
+          </label>
+          <small>Preencha os três campos para ativar. Ao atingir o total da loja, todos precisam aguardar o fim da janela.</small>
+          <label>Envios por sessão
+            <input name="sessionLimit" type="number" min="1" max="200" th:value="${settings.sessionLimit}">
+          </label>
+          <label>Total de envios da loja
+            <input name="tenantLimit" type="number" min="1" max="200" th:value="${settings.tenantLimit}">
+          </label>
+          <label>Janela em minutos
+            <input name="budgetMinutes" type="number" min="1" max="60" th:value="${settings.budgetMinutes}">
+          </label>
         </section>
 
         <section class="settings-card">

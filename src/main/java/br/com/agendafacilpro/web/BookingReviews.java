@@ -47,14 +47,17 @@ public final class BookingReviews {
         }
     }
 
-    static String verify(HttpSession session, String nonce, Long tenant, PublicBookingForm form, Instant now) {
+    record Verified(String digest, String browser) {}
+
+    static Verified verify(HttpSession session, String nonce, Long tenant, PublicBookingForm form, Instant now) {
         if (session != null && nonce != null && nonce.length() == 64) {
             synchronized (WebUtils.getSessionMutex(session)) {
                 BookingReviews state = (BookingReviews) session.getAttribute(ATTRIBUTE);
                 Review review = state == null ? null : state.active.get(nonce);
                 if (review != null && now.isBefore(review.expires())
                         && MessageDigest.isEqual(review.digest(), state.sign(nonce, tenant, form))) {
-                    return HexFormat.of().formatHex(review.digest());
+                    return new Verified(HexFormat.of().formatHex(review.digest()),
+                            HexFormat.of().formatHex(state.mac(List.of("booking-budget", tenant))));
                 }
             }
         }
@@ -62,12 +65,16 @@ public final class BookingReviews {
     }
 
     private byte[] sign(String nonce, Long tenant, PublicBookingForm form) {
+        return mac(List.of(nonce, tenant, form.serviceId(), form.professionalId(), form.date(),
+                form.time(), form.customerName().trim(), PhoneNormalizer.digitsWithoutBrazilCountryCode(form.customerPhone()),
+                Objects.toString(form.website(), "")));
+    }
+
+    private byte[] mac(List<?> fields) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret, "HmacSHA256"));
-            for (Object field : List.of(nonce, tenant, form.serviceId(), form.professionalId(), form.date(),
-                    form.time(), form.customerName().trim(), PhoneNormalizer.digitsWithoutBrazilCountryCode(form.customerPhone()),
-                    Objects.toString(form.website(), ""))) {
+            for (Object field : fields) {
                 byte[] bytes = field.toString().getBytes(StandardCharsets.UTF_8);
                 mac.update((byte) (bytes.length >>> 8));
                 mac.update((byte) bytes.length);

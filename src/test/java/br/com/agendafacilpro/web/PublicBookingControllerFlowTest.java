@@ -303,7 +303,7 @@ class PublicBookingControllerFlowTest {
         }
 
         @Override
-        public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot, String digest) {
+        public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot, String digest, String browser) {
             if (conflictOnCreate) {
                 throw new BookingConflictException(new IllegalStateException("simulated database conflict"));
             }
