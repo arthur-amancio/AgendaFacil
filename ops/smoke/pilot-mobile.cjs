@@ -259,6 +259,12 @@ async function run() {
         const booking = page.locator('.daily-item').filter({ hasText: publicName });
         assert.equal(await booking.count(), 1);
         assert.ok(!(await page.locator('main').innerText()).includes(contact));
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await noOverflow(page, 'daily agenda at ' + width + 'px');
+            await captureEvidence(page, 'daily-agenda-' + width);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
         await noOverflow(page, phase);
         const nextDayLink = page.getByRole('link', { name: 'Próximo dia', exact: true });
         await clickNav(page, nextDayLink, /\/panel\?date=.*#daily-agenda$/);
