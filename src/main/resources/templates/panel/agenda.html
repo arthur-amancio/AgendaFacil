@@ -40,7 +40,7 @@
       </div>
       <p class="calendar-note">Mostrando atendimentos confirmados e pendentes. Toque em um dia para abrir a agenda diária.</p>
       <div class="calendar-days" role="list" aria-label="Dias da semana">
-        <a class="calendar-day" role="listitem" th:each="day : ${dashboard.week}" th:classappend="${day.date == todayDate ? ' is-today' : ''}" th:href="@{/panel(date=${day.date})}" th:aria-current="${day.date == todayDate ? 'date' : null}">
+        <a class="calendar-day" role="listitem" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == weekStart ? ' is-selected' : '')}" th:href="@{/panel/agenda(startDate=${day.date},professionalId=${filter.professionalId},status=${filter.status})}" th:aria-current="${day.date == weekStart ? 'date' : null}">
           <span th:text="${day.label}">Seg</span><strong th:text="${#temporals.format(day.date, 'dd/MM')}">01/01</strong><small><span th:text="${#lists.size(day.appointments)}">0</span> atendimentos</small>
         </a>
       </div>
