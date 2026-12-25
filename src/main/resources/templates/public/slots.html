@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Horários · AgendaFácil Pro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/public-slots.css}">
 </head>
-<body class="public public-booking">
+<body class="public public-booking public-slot-selection">
 <main class="shell public-booking-shell">
   <nav class="booking-stepper" aria-label="Etapas do agendamento">
     <div class="stepper-mobile-summary">
@@ -45,7 +46,11 @@
     <section class="card booking-main-card" aria-labelledby="slots-title">
       <span class="eyebrow">Etapas 3 e 4 de 6</span>
       <h1 id="slots-title">Escolha o dia e o horário</h1>
-      <p class="muted">Primeiro confirme a data. Depois, toque em um horário disponível para continuar.</p>
+      <p class="muted">Escolha a data e toque em um horário disponível para continuar.</p>
+      <div class="slot-context">
+        <strong th:text="${service.name}">Serviço selecionado</strong>
+        <span><span th:text="${professional.name}">Profissional</span> · <span th:text="|${service.durationMinutes} min|">60 min</span></span>
+      </div>
 
       <section class="date-picker-panel" aria-labelledby="date-picker-title">
         <div class="date-picker-copy">
@@ -89,21 +94,33 @@
         <span>O estabelecimento está fechado ou não possui horários configurados para este dia. Escolha outra data acima.</span>
       </div>
 
-      <div class="slots" role="list" aria-label="Horários desta data">
-        <div class="slot-item" th:each="slot : ${slots}" role="listitem">
-          <a class="slot available" th:if="${slot.available}" th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/dados(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id},date=${selectedDate},time=${slot.start})}" th:aria-label="|Escolher horário ${#temporals.format(slot.start, 'HH:mm')}|">
-            <b th:text="${#temporals.format(slot.start, 'HH:mm')}">08:00</b>
-            <span th:text="'até ' + ${#temporals.format(slot.end, 'HH:mm')}">até 09:00</span>
-            <small>Escolher horário</small>
-          </a>
-
-          <div class="slot off" th:unless="${slot.available}" aria-disabled="true" role="group" th:aria-label="|Horário ${#temporals.format(slot.start, 'HH:mm')}: ${slot.reasonLabel}|">
-            <b th:text="${#temporals.format(slot.start, 'HH:mm')}">08:00</b>
-            <span th:text="${slot.reasonLabel}">Indisponível no momento</span>
-            <small>Não disponível</small>
-          </div>
-        </div>
+      <div class="empty-state public-empty-state" th:if="${not closedDay and #lists.isEmpty(slots.?[available])}" role="status">
+        <strong>Nenhum horário livre nesta data</strong>
+        <span>Escolha outro dia para consultar a agenda.</span>
       </div>
+
+      <th:block th:each="period : ${ {'Manhã', 'Tarde', 'Noite'} }"
+                th:with="periodSlots=${period == 'Manhã' ? slots.?[start.hour lt 12] : (period == 'Tarde' ? slots.?[start.hour ge 12 and start.hour lt 18] : slots.?[start.hour ge 18])}">
+        <section class="slot-period" th:if="${not #lists.isEmpty(periodSlots)}">
+          <h3 class="slot-period-title" th:text="${period}">Manhã</h3>
+          <div class="slots" role="list" th:aria-label="|Horários: ${period}|">
+            <div class="slot-item" th:each="slot : ${periodSlots}" role="listitem">
+              <a class="slot available" th:if="${slot.available}" th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/dados(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id},date=${selectedDate},time=${slot.start})}" th:aria-label="|Escolher horário ${#temporals.format(slot.start, 'HH:mm')} até ${#temporals.format(slot.end, 'HH:mm')}|">
+                <b th:text="${#temporals.format(slot.start, 'HH:mm')}">08:00</b>
+                <span th:text="'até ' + ${#temporals.format(slot.end, 'HH:mm')}">até 09:00</span>
+                <small>Escolher horário</small>
+              </a>
+
+              <div class="slot off" th:unless="${slot.available}" aria-disabled="true" role="group" th:aria-label="|Horário ${#temporals.format(slot.start, 'HH:mm')}: ${slot.reasonLabel}|">
+                <b th:text="${#temporals.format(slot.start, 'HH:mm')}">08:00</b>
+                <span th:text="${slot.reasonLabel}">Indisponível no momento</span>
+                <small>Não disponível</small>
+              </div>
+            </div>
+
+          </div>
+        </section>
+      </th:block>
     </section>
   </div>
 </main>
