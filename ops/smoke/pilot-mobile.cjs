@@ -29,6 +29,11 @@ function nextDate(iso, days) {
     return date.toISOString().slice(0, 10);
 }
 
+function brazilianDate(iso) {
+    const [year, month, day] = iso.split('-');
+    return day + '/' + month + '/' + year;
+}
+
 async function noOverflow(page, label) {
     await page.evaluate(() => document.fonts.ready);
     const measured = await page.evaluate(() => ({
@@ -340,11 +345,29 @@ async function run() {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(new URL('/panel', base).href);
 
+        const dateDetails = page.locator('.daily-date-disclosure');
+        const dateSummary = dateDetails.locator('summary');
+        assert.equal(await dateSummary.isVisible(), true, 'Compact Outra data control stays visible');
+        assert.match(await dateSummary.innerText(), /DD\/MM\/AAAA/);
+        assert.equal(await dateDetails.locator('[name=datePtBr]').isVisible(), false,
+            'Arbitrary date field starts collapsed');
+        await dateSummary.focus();
+        await page.keyboard.press('Enter');
         const dayForm = page.locator('.daily-date-form');
-        await dayForm.locator('[name=date]').fill(chosenDate);
-        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?date=.*#daily-agenda$/);
+        const ptBrInput = dayForm.locator('[name=datePtBr]');
+        assert.equal(await ptBrInput.isVisible(), true, 'Keyboard opens the date form');
+        await ptBrInput.fill('31/02/2030');
+        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?datePtBr=31%2F02%2F2030#daily-agenda$/);
+        assert.equal(await page.getByRole('alert').filter({ hasText: 'Digite uma data válida' }).isVisible(), true,
+            'Impossible dates get a friendly validation error');
+        assert.equal(await ptBrInput.inputValue(), '31/02/2030', 'Invalid date remains available for correction');
+        await ptBrInput.fill(brazilianDate(chosenDate));
+        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), new RegExp('/panel\\?date=' + chosenDate + '#daily-agenda$'));
         assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
         assert.equal(new URL(page.url()).hash, '#daily-agenda', 'Date picker returns to the agenda');
+        assert.equal(await page.getByRole('heading', { level: 1 }).innerText(), 'Agenda do dia');
+        assert.ok((await page.locator('.daily-header .page-subtitle').innerText()).includes(brazilianDate(chosenDate)),
+            'Selected date stays visibly formatted in Brazilian order');
         const booking = page.locator('.daily-item').filter({ hasText: publicName });
         assert.equal(await booking.count(), 1);
         assert.ok(!(await page.locator('main').innerText()).includes(contact));
