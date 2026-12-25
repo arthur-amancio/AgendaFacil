@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard · AgendaFácil Pro</title>
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <link rel="stylesheet" th:href="@{/css/panel-dashboard.css}">
   <script defer th:src="@{/js/app.js}"></script>
 </head>
 
@@ -45,26 +46,34 @@
           <a class="btn secondary small" th:href="@{/panel/agenda(startDate=${todayDate},endDate=${todayDate})}">Abrir agenda</a>
         </div>
 
-        <div class="compact-list" th:if="${not #lists.isEmpty(dashboard.today)}">
-          <div class="compact-item" th:each="appt, iter : ${dashboard.today}" th:if="${iter.index < 6}">
-            <div>
-              <strong>
-                <span th:text="${#temporals.format(appt.startAt, 'HH:mm')}">09:00</span>
-                <span> · </span>
-                <span th:text="${appt.displayAttendeeName}">Pessoa atendida</span>
-              </strong>
+        <div class="dashboard-today-list" th:if="${not #lists.isEmpty(dashboard.today)}">
+          <a class="dashboard-today-item" th:each="appt, iter : ${dashboard.today}" th:if="${iter.index < 6}"
+             th:href="@{/panel/appointments/{id}(id=${appt.id})}">
+            <time class="dashboard-today-time" th:datetime="${appt.startAt}">
+              <strong th:text="${#temporals.format(appt.startAt, 'HH:mm')}">09:00</strong>
+              <span th:text="|até ${#temporals.format(appt.endAt, 'HH:mm')}|">até 10:00</span>
+            </time>
+            <span class="dashboard-today-copy">
+              <strong th:text="${appt.displayAttendeeName}">Pessoa atendida</strong>
               <small>
                 <span th:text="${appt.serviceItem.name}">Serviço</span>
-                <span> com </span>
+                <span aria-hidden="true"> · </span>
                 <span th:text="${appt.professional.name}">Profissional</span>
               </small>
-            </div>
+            </span>
             <span th:class="${@view.badgeClass(appt.status)}" th:text="${@view.statusLabel(appt.status)}">Status</span>
-          </div>
+            <span class="dashboard-today-arrow" aria-hidden="true">›</span>
+          </a>
         </div>
+        <p class="dashboard-today-more" th:if="${#lists.size(dashboard.today) > 6}"
+           th:text="|Mostrando 6 de ${#lists.size(dashboard.today)} atendimentos|">Mostrando 6 de 8 atendimentos</p>
 
-        <div class="empty-state compact" th:if="${#lists.isEmpty(dashboard.today)}">
-          Nenhum agendamento para hoje.
+        <div class="dashboard-today-empty" th:if="${#lists.isEmpty(dashboard.today)}">
+          <span class="dashboard-empty-mark" aria-hidden="true">—</span>
+          <div>
+            <strong>Nenhum atendimento marcado para hoje</strong>
+          </div>
+          <a class="btn primary" th:href="@{/panel/appointments/new(date=${todayDate})}">Adicionar atendimento</a>
         </div>
       </article>
 
