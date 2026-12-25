@@ -89,13 +89,18 @@ public class PanelController {
                   Model model) {
         AppUser u = shell(model, "agenda", "Agenda", "Visualize o dia e a semana com filtros por profissional e status.");
         Long est = u.getEstablishment().getId();
-        DashboardService.Filter filter = filter(startDate, endDate, professionalId, status);
+        LocalDate weekStart = startDate == null ? LocalDate.now(clock) : startDate;
+        LocalDate weekEnd = weekStart.plusDays(6);
+        DashboardService.Filter filter = filter(weekStart, weekEnd, professionalId, status);
         model.addAttribute("dashboard", dashboard.data(est, filter));
         model.addAttribute("professionals", professionals.findByEstablishmentIdOrderByActiveDescSortOrderAscNameAsc(est));
         model.addAttribute("statuses", AppointmentStatus.values());
         model.addAttribute("filter", filter);
         model.addAttribute("todayDate", LocalDate.now(clock));
-        model.addAttribute("next7Date", LocalDate.now(clock).plusDays(6));
+        model.addAttribute("weekStart", weekStart);
+        model.addAttribute("previousWeekStart", weekStart.minusWeeks(1));
+        model.addAttribute("nextWeekStart", weekStart.plusWeeks(1));
+        model.addAttribute("next7Date", weekEnd);
         return "panel/agenda";
     }
 
