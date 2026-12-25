@@ -108,7 +108,7 @@ class WebErrorHandlingTest {
         when(catalog.professionalForService(3L, 2L, 1L)).thenReturn(professional);
         when(settings.forEstablishment(establishment)).thenReturn(EstablishmentSettings.defaultsFor(establishment));
         when(appointments.create(any(Establishment.class), eq(2L), eq(3L), any(LocalDate.class),
-                any(LocalTime.class), anyString(), anyString(), anyString(), anyString(), anyString()))
+                any(LocalTime.class), anyString(), anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenThrow(new BookingConflictException(new SQLException(INTERNAL_DETAIL, "23P01")));
 
         var session = new org.springframework.mock.web.MockHttpSession();

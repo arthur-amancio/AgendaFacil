@@ -99,7 +99,7 @@ class AppointmentServiceSettingsTest {
 
     @Test
     void protectedBookingRequiresAnExplicitValidCapacityWhenEnabled() {
-        var form = new EstablishmentSettingsForm(true, 60, 3, 3, 10, 2, 3, 24, 120, true, true, null);
+        var form = new EstablishmentSettingsForm(true, 60, 3, 3, 10, 2, 3, 24, 120, true, true, null, false, null, null, null);
         assertThatThrownBy(() -> new EstablishmentSettingsService(null).update(establishment, form))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("limite diário");

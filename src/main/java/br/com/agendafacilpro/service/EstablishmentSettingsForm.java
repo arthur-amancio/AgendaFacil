@@ -33,6 +33,10 @@ public record EstablishmentSettingsForm(
         boolean protectedBookingEnabled,
         @Min(value = 1, message = "O limite precisa ser de pelo menos 1 minuto.")
         @Max(value = 1440, message = "O limite não pode passar de 1440 minutos.")
-        Integer pendingMinutesPerProfessionalDay
+        Integer pendingMinutesPerProfessionalDay,
+        boolean attemptBudgetEnabled,
+        @Min(1) @Max(200) Integer sessionLimit,
+        @Min(1) @Max(200) Integer tenantLimit,
+        @Min(1) @Max(60) Integer budgetMinutes
 ) {
 }

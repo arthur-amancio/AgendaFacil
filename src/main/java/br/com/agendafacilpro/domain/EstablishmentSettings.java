@@ -34,6 +34,10 @@ public class EstablishmentSettings {
     private boolean showPricesOnPublicPage = true;
     private boolean protectedBookingEnabled = false;
     private Integer pendingMinutesPerProfessionalDay;
+    private boolean attemptBudgetEnabled;
+    private Integer sessionLimit;
+    private Integer tenantLimit;
+    private Integer budgetMinutes;
     private LocalDateTime updatedAt = LocalDateTime.now();
 
     public static EstablishmentSettings defaultsFor(Establishment establishment) {
@@ -141,6 +145,18 @@ public class EstablishmentSettings {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public boolean isAttemptBudgetEnabled() { return attemptBudgetEnabled; }
+    public Integer getSessionLimit() { return sessionLimit; }
+    public Integer getTenantLimit() { return tenantLimit; }
+    public Integer getBudgetMinutes() { return budgetMinutes; }
+
+    public void configureBudget(boolean enabled, Integer session, Integer tenant, Integer minutes) {
+        attemptBudgetEnabled = enabled;
+        sessionLimit = session;
+        tenantLimit = tenant;
+        budgetMinutes = minutes;
     }
 
     public boolean isProtectedBookingEnabled() { return protectedBookingEnabled; }

@@ -140,9 +140,9 @@ public class PublicBookingController {
             return publicFormError(model, e, form, bindingMessage(binding), response);
         }
         try {
-            String digest = BookingReviews.verify(request.getSession(false), request.getParameter("reviewNonce"),
+            var review = BookingReviews.verify(request.getSession(false), request.getParameter("reviewNonce"),
                     e.getId(), form, clock.instant());
-            Appointment a = appointments.create(e, form.serviceId(), form.professionalId(), form.date(), form.time(), form.customerName(), form.customerPhone(), request.getRemoteAddr(), form.website(), digest);
+            Appointment a = appointments.create(e, form.serviceId(), form.professionalId(), form.date(), form.time(), form.customerName(), form.customerPhone(), request.getRemoteAddr(), form.website(), review.digest(), review.browser());
             return "redirect:/agenda/" + slug + "/sucesso/" + a.getPublicToken();
         } catch (BusinessException exception) {
             return publicBusinessError(model, e, form, exception, response);

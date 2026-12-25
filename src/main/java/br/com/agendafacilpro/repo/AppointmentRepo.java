@@ -50,6 +50,17 @@ public interface AppointmentRepo extends JpaRepository<Appointment, Long> {
             """, nativeQuery = true)
     int pruneSubmissions();
 
+    @Query(value = "select reserve_booking_budget(:shop, :browser, :shopCap, :browserCap, :minutes)", nativeQuery = true)
+    boolean reserveBudget(long shop, String browser, int shopCap, int browserCap, int minutes);
+
+    @Modifying
+    @Query(value = """
+            delete from booking_budgets where (establishment_id, scope_key) in
+                (select establishment_id, scope_key from booking_budgets where expires_at <= current_timestamp
+                 order by expires_at limit 100 for update skip locked)
+            """, nativeQuery = true)
+    int pruneBudgets();
+
     // The PostgreSQL row is also used by provisioning; take this lock before altering the tenant's schedule.
     @Query(value = "select id from establishments where id = :establishmentId for update", nativeQuery = true)
     Optional<Long> lockEstablishmentSchedule(@Param("establishmentId") Long establishmentId);

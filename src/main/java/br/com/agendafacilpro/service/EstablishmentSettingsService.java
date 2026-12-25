@@ -38,7 +38,13 @@ public class EstablishmentSettingsService {
                 || form.pendingMinutesPerProfessionalDay() < 1 || form.pendingMinutesPerProfessionalDay() > 1440)) {
             throw new InvalidRequestException("Informe o limite diário em minutos antes de ativar o modo protegido.");
         }
+        if (form.attemptBudgetEnabled() && (form.sessionLimit() == null || form.tenantLimit() == null
+                || form.budgetMinutes() == null || form.sessionLimit() < 1 || form.sessionLimit() > form.tenantLimit()
+                || form.tenantLimit() > 200 || form.budgetMinutes() < 1 || form.budgetMinutes() > 60)) {
+            throw new InvalidRequestException("Informe os três valores. O limite por sessão deve caber no total da loja.");
+        }
         EstablishmentSettings settings = forEstablishment(establishment);
+        settings.configureBudget(form.attemptBudgetEnabled(), form.sessionLimit(), form.tenantLimit(), form.budgetMinutes());
         settings.setNewClientRequiresApproval(form.newClientRequiresApproval());
         settings.setPendingExpirationMinutes(clamp(form.pendingExpirationMinutes(), 5, 1440));
         settings.setMaxFutureAppointmentsPerPhone(clamp(form.maxFutureAppointmentsPerPhone(), 1, 20));
