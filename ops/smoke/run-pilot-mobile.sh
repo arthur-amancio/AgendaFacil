@@ -48,5 +48,8 @@ done
 curl -fsS --max-time 2 "$base_url/agenda/agenda-demo" >/dev/null
 
 # A conta de demo só é ativada nestes perfis, no contêiner descartável.
-SMOKE_BASE_URL="$base_url" SMOKE_USER_EMAIL=admin@demo.local SMOKE_USER_PASSWORD=admin123 \
-  node ops/smoke/pilot-mobile.cjs
+export SMOKE_BASE_URL="$base_url"
+export SMOKE_USER_EMAIL=admin@demo.local
+export SMOKE_USER_PASSWORD=admin123
+node ops/smoke/pilot-mobile.cjs
+node ops/smoke/pilot-calendar-grid.cjs
