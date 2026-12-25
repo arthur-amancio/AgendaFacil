@@ -403,9 +403,16 @@ class AppointmentOverlapPostgresIntegrationTest {
     }
 
     private int confirm(BookingData data, String phone, String website, int offset, String forwardedFor) throws Exception {
+        return confirm(data, phone, website, offset, forwardedFor, null);
+    }
+
+    private int confirm(BookingData data, String phone, String website, int offset, String forwardedFor,
+                        MockHttpSession reusedSession) throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
-        var page = mvc.perform(MockMvcRequestBuilders.get("/login")).andReturn();
+        var loginRequest = MockMvcRequestBuilders.get("/login");
+        if (reusedSession != null) loginRequest.session(reusedSession);
+        var page = mvc.perform(loginRequest).andReturn();
         var csrf = (CsrfToken) page.getRequest().getAttribute("_csrf");
         String token = csrf.getToken();
         var session = (MockHttpSession) page.getRequest().getSession();
@@ -461,13 +468,16 @@ class AppointmentOverlapPostgresIntegrationTest {
         var secondTenant = bookingData();
         enableBooking(firstTenant);
         enableBooking(secondTenant);
-        jdbc.update("update establishment_settings set protected_booking_enabled=true,pending_minutes_per_professional_day=600,attempt_budget_enabled=true,session_limit=5,tenant_limit=10,budget_minutes=60,max_attempts_per_ip_hour=1 where establishment_id in (?,?)",
+        jdbc.update("update establishment_settings set protected_booking_enabled=true,pending_minutes_per_professional_day=600,attempt_budget_enabled=true,session_limit=1,tenant_limit=5,budget_minutes=60,max_attempts_per_ip_hour=1 where establishment_id in (?,?)",
                 firstTenant.establishmentId(), secondTenant.establishmentId());
         ReflectionTestUtils.setField(appointmentService, "bookingIpMode", "UNKNOWN");
         try {
             // MockMvc uses the same loopback address for both independent browser sessions.
             assertThat(confirm(firstTenant, "17987654321", "", 0, "198.51.100.9")).isEqualTo(302);
             assertThat(confirm(firstTenant, "17987654322", "", 1)).isEqualTo(302);
+            MockHttpSession sharedSession = new MockHttpSession();
+            assertThat(confirm(firstTenant, "17987654324", "", 4, null, sharedSession)).isEqualTo(302);
+            assertThat(confirm(firstTenant, "17987654325", "", 5, null, sharedSession)).isEqualTo(400);
             assertThat(jdbc.queryForObject("select count(*) from booking_attempts where establishment_id=? and ip_address is not null",
                     Integer.class, firstTenant.establishmentId())).isZero();
             assertThat(jdbc.queryForList("select distinct status from appointments where establishment_id=?", String.class,
@@ -479,6 +489,7 @@ class AppointmentOverlapPostgresIntegrationTest {
             jdbc.update("update establishment_settings set max_attempts_per_phone_hour=1 where establishment_id=?", firstTenant.establishmentId());
             assertThat(confirm(firstTenant, "17987654323", "", 2)).isEqualTo(302);
             assertThat(confirm(firstTenant, "17987654323", "", 3)).isEqualTo(400);
+            assertThat(confirm(firstTenant, "17987654326", "", 6)).isEqualTo(400);
             // Another tenant can use the same phone and loopback without inheriting this tenant's history.
             assertThat(confirm(secondTenant, "17987654323", "", 0)).isEqualTo(302);
         } finally {
