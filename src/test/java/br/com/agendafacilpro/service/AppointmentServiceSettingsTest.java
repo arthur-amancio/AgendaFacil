@@ -63,7 +63,8 @@ class AppointmentServiceSettingsTest {
             new AppointmentAuditService(null),
             settingsService,
             businessHours,
-            Clock.system(ZoneId.of("America/Sao_Paulo"))
+            Clock.system(ZoneId.of("America/Sao_Paulo")),
+            org.springframework.transaction.support.TransactionOperations.withoutTransaction()
     );
 
     private Establishment establishment;
@@ -94,6 +95,14 @@ class AppointmentServiceSettingsTest {
         when(appointments.countFutureByPhone(eq(1L), eq("17988887777"), any(), any(LocalDateTime.class))).thenReturn(0L);
         when(customers.save(any(Customer.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(appointments.saveAndFlush(any(Appointment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void protectedBookingRequiresAnExplicitValidCapacityWhenEnabled() {
+        var form = new EstablishmentSettingsForm(true, 60, 3, 3, 10, 2, 3, 24, 120, true, true, null, false, null, null, null);
+        assertThatThrownBy(() -> new EstablishmentSettingsService(null).update(establishment, form))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("limite diário");
     }
 
     @Test

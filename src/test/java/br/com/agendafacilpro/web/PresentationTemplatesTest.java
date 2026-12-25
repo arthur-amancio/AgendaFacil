@@ -123,6 +123,7 @@ class PresentationTemplatesTest {
 
         model.addAttribute("customerName", "Cliente de demonstração");
         model.addAttribute("customerPhone", "11999999999");
+        model.addAttribute("reviewNonce", "a".repeat(64));
         model.addAttribute("slots", List.of(
                 new AppointmentService.Slot(LocalTime.of(9, 0), LocalTime.of(10, 0),
                         true, AppointmentService.SlotReason.AVAILABLE, "Disponível", null),
@@ -313,13 +314,15 @@ class PresentationTemplatesTest {
                 .contains("action=\"/agenda/agenda-demo/revisar\"", "method=\"post\"",
                         "name=\"serviceId\"", "name=\"professionalId\"", "name=\"date\"",
                         "name=\"time\"", "name=\"customerName\"", "name=\"customerPhone\"",
-                        "name=\"website\"", "class=\"hp\"", "name=\"_csrf\"");
+                        "name=\"website\"", "class=\"hp\"", "name=\"_csrf\"")
+                .doesNotContain("name=\"reviewNonce\"");
 
         String confirm = render("public/confirm");
         assertThat(confirm)
                 .contains("action=\"/agenda/agenda-demo/confirmar\"", "method=\"post\"",
                         "name=\"customerName\"", "name=\"customerPhone\"", "name=\"website\"",
-                        "name=\"_csrf\"", "formaction=\"/agenda/agenda-demo/editar\"", "Voltar e corrigir")
+                        "name=\"_csrf\"", "name=\"reviewNonce\" value=\"" + "a".repeat(64) + "\"",
+                        "formaction=\"/agenda/agenda-demo/editar\"", "Voltar e corrigir")
                 .doesNotContain("onclick=\"history.back()\"", "customerName=", "customerPhone=");
     }
 

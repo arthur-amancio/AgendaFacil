@@ -65,11 +65,23 @@ async function clickNav(page, locator, url) {
 function mobilePage(page, label) {
     const url = new URL(page.url());
     assert.equal(url.origin, base.origin, label);
-    assert.ok(!url.searchParams.has('customerName') && !url.searchParams.has('customerPhone')
+    assert.ok(!url.searchParams.has('customerName') && !url.searchParams.has('customerPhone') && !url.searchParams.has('reviewNonce')
         && !decodeURIComponent(url.href).includes(contact)
         && !decodeURIComponent(url.href).includes(originalName)
         && !decodeURIComponent(url.href).includes(publicName)
         && !decodeURIComponent(url.href).includes(manualName), label + ': PII must stay out of the URL');
+}
+
+async function reviewNonce(page) {
+    const field = page.locator('form[action$="/confirmar"] input[type=hidden][name=reviewNonce]');
+    assert.equal(await field.count(), 1, 'Review must include one server-issued nonce');
+    const value = await field.inputValue();
+    assert.ok(/^[0-9a-f]{64}$/.test(value), 'Review nonce must be 64 hex characters');
+    assert.ok(!page.url().includes(value), 'Nonce must not appear in URL');
+    const csrfFields = await page.locator('form[action$="/confirmar"] input[name=_csrf]').evaluateAll(fields => fields.map(field => field.value));
+    assert.ok(csrfFields.length > 0 && csrfFields.every(value => value.length > 0 && value === csrfFields[0]),
+        'Explicit and framework-injected CSRF fields must carry the same nonempty token');
+    return value;
 }
 
 async function run() {
@@ -323,11 +335,16 @@ async function run() {
         assert.ok(await publicNoJs.getByText(originalName, { exact: true }).isVisible());
         assert.ok(await publicNoJs.getByText(formattedContact, { exact: true }).isVisible());
         assert.equal(await publicNoJs.locator('input[name=customerPhone]').inputValue(), contact);
+        const nonceNoJs = await reviewNonce(publicNoJs);
         await noOverflow(publicNoJs, 'public review without JS');
         mobilePage(publicNoJs, 'public review without JS');
         await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
         assert.equal(await publicNoJs.locator('#customer-name').inputValue(), originalName);
         assert.equal(await publicNoJs.locator('#customer-phone').inputValue(), contact);
+        assert.equal(await publicNoJs.locator('input[name=reviewNonce]').count(), 0);
+        await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
+        assert.ok(await reviewNonce(publicNoJs) !== nonceNoJs, 'Re-review issues a different nonce without JS');
+        await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
         await clickNav(publicNoJs, publicNoJs.getByRole('link', { name: /Trocar horário/ }), dayUrl(chosenDate));
         // Keep this read-only context for the occupied-day disclosure check below.
 
@@ -442,18 +459,23 @@ async function run() {
             ['Serviço', 'Duração', 'Profissional', 'Data', 'Horário', 'Pessoa atendida', 'WhatsApp de contato']);
         assert.equal(await page.locator('input[name=customerName]').inputValue(), originalName);
         assert.equal(await page.locator('input[name=customerPhone]').inputValue(), formattedContact);
+        const initialReviewNonce = await reviewNonce(page);
         mobilePage(page, phase);
         await noOverflow(page, phase);
         await clickNav(page, page.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
         assert.equal(await page.locator('#customer-name').inputValue(), originalName);
         assert.equal(await page.locator('#customer-phone').inputValue(), formattedContact);
+        assert.equal(await page.locator('input[name=reviewNonce]').count(), 0);
         mobilePage(page, phase);
         await page.locator('#customer-name').fill(publicName);
         await clickNav(page, page.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
         assert.ok((await page.locator('main').innerText()).includes(publicName));
+        const finalReviewNonce = await reviewNonce(page);
+        assert.ok(finalReviewNonce !== initialReviewNonce, 'Editing requires a new reviewed nonce');
         await clickNav(page, page.getByRole('button', { name: 'Confirmar agendamento' }), /\/sucesso\//);
         assert.equal(await page.locator('.stepper-mobile-summary strong').innerText(), 'Pedido enviado');
         const receiptUrl = page.url();
+        assert.ok(!receiptUrl.includes(finalReviewNonce) && !receiptUrl.includes(initialReviewNonce));
         const receiptStatus = (await page.locator('.status-label').innerText()).trim();
         assert.match(receiptStatus, /^(Pendente|Confirmado)$/);
         const pixButton = page.getByRole('button', { name: 'Pagar agora com Pix' });
@@ -783,6 +805,7 @@ async function run() {
         await stale.locator('#customer-name').fill('Cliente bloqueio ' + suffix);
         await stale.locator('#customer-phone').fill(contact);
         await clickNav(stale, stale.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
+        await reviewNonce(stale);
         const daily = new URL('/panel', base);
         daily.searchParams.set('date', chosenDate);
         await page.goto(daily.href);
@@ -886,6 +909,52 @@ async function run() {
         filtered.searchParams.set('date', chosenDate);
         await page.goto(filtered.href);
         assert.ok(await page.getByRole('row').filter({ hasText: midnightTitle }).isVisible());
+        // Catalog form regressions: only synthetic fixtures, archived after testing.
+        phase = 'catalog create and edit service/professional';
+        const serviceName = 'Serviço cadastro smoke ' + suffix;
+        const personName = 'Profissional cadastro smoke ' + suffix;
+        await page.goto(new URL('/panel/services', base).href);
+        await page.getByRole('button', { name: 'Novo serviço', exact: true }).click();
+        const serviceForm = page.locator('#newService form.admin-form');
+        await serviceForm.locator('[name=name]').fill(serviceName);
+        await serviceForm.locator('[name=durationMinutes]').fill('30');
+        await serviceForm.locator('[name=price]').fill('60.00');
+        assert.equal(await serviceForm.locator('[name=active]').count(), 0);
+        await serviceForm.getByRole('button', { name: 'Salvar serviço' }).click();
+        await page.getByText('Serviço salvo com sucesso.', { exact: true }).waitFor();
+        const createdServiceRow = page.getByRole('row').filter({ hasText: serviceName });
+        assert.ok(await createdServiceRow.getByRole('button', { name: 'Arquivar', exact: true }).isVisible());
+        const serviceEditId = await createdServiceRow.getByRole('button', { name: 'Editar', exact: true }).getAttribute('data-modal-open');
+        const syntheticServiceId = serviceEditId.replace('editService', '');
+        assert.match(syntheticServiceId, /^\d+$/);
+
+        await page.goto(new URL('/panel/professionals', base).href);
+        await page.getByRole('button', { name: 'Novo profissional', exact: true }).click();
+        const professionalFormNew = page.locator('#newProfessional form.admin-form');
+        await professionalFormNew.locator('[name=name]').fill(personName);
+        await professionalFormNew.locator('[name=serviceIds][value="' + syntheticServiceId + '"]').check();
+        assert.equal(await professionalFormNew.locator('[name=active]').count(), 0);
+        await professionalFormNew.getByRole('button', { name: 'Salvar profissional' }).click();
+        await page.getByText('Profissional salvo com sucesso.', { exact: true }).waitFor();
+        const createdProfessionalRow = page.getByRole('row').filter({ hasText: personName });
+        assert.ok(await createdProfessionalRow.getByRole('button', { name: 'Arquivar', exact: true }).isVisible());
+        const professionalEdit = createdProfessionalRow.getByRole('button', { name: 'Editar', exact: true });
+        const professionalEditId = await professionalEdit.getAttribute('data-modal-open');
+        await professionalEdit.click();
+        const pEditForm = page.locator('#' + professionalEditId + ' form.admin-form');
+        await pEditForm.locator('[name=active]').uncheck();
+        await pEditForm.getByRole('button', { name: 'Salvar alterações' }).click();
+        await page.getByText('Profissional atualizado com sucesso.', { exact: true }).waitFor();
+        assert.ok(await createdProfessionalRow.getByRole('button', { name: 'Reativar', exact: true }).isVisible());
+
+        await page.goto(new URL('/panel/services', base).href);
+        await createdServiceRow.getByRole('button', { name: 'Editar', exact: true }).click();
+        const sEditForm = page.locator('#' + serviceEditId + ' form.admin-form');
+        await sEditForm.locator('[name=active]').uncheck();
+        await sEditForm.getByRole('button', { name: 'Salvar alterações' }).click();
+        await page.getByText('Serviço atualizado com sucesso.', { exact: true }).waitFor();
+        assert.ok(await createdServiceRow.getByRole('button', { name: 'Reativar', exact: true }).isVisible());
+        await noOverflow(page, phase);
         console.log('Pilot mobile smoke passed: public slots 320/390/1440, public edit/receipt, daily detail, manual booking, copy slots, time blocks and disabled Pix.');
     } catch (error) {
         if (page && process.env.SMOKE_ARTIFACT_DIR) {

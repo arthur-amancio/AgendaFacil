@@ -29,6 +29,14 @@ public record EstablishmentSettingsForm(
         @Min(value = 15, message = "Serviços longos precisam ter pelo menos 15 minutos.")
         @Max(value = 480, message = "O limite de serviço longo está muito alto.")
         int longServiceManualApprovalMinutes,
-        boolean showPricesOnPublicPage
+        boolean showPricesOnPublicPage,
+        boolean protectedBookingEnabled,
+        @Min(value = 1, message = "O limite precisa ser de pelo menos 1 minuto.")
+        @Max(value = 1440, message = "O limite não pode passar de 1440 minutos.")
+        Integer pendingMinutesPerProfessionalDay,
+        boolean attemptBudgetEnabled,
+        @Min(1) @Max(200) Integer sessionLimit,
+        @Min(1) @Max(200) Integer tenantLimit,
+        @Min(1) @Max(60) Integer budgetMinutes
 ) {
 }

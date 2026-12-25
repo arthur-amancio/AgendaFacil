@@ -133,13 +133,34 @@ class PublicBookingControllerFlowTest {
     }
 
     @Test
+    void reviewNonceAcceptsEquivalentBrazilianPhoneFormattingButRejectsDifferentIdentity() {
+        var session = new MockHttpServletRequest().getSession();
+        var instant = Instant.parse("2030-01-07T12:00:00Z");
+        var original = bookingForm();
+        for (String raw : List.of("17988887777", "1734445555", "5517988887777")) {
+            var rawForm = new PublicBookingForm(original.serviceId(), original.professionalId(), original.date(),
+                    original.time(), original.customerName(), raw, original.website());
+            var formatted = new PublicBookingForm(original.serviceId(), original.professionalId(), original.date(),
+                    original.time(), original.customerName(), PublicBookingController.formatPhoneDisplay(raw), original.website());
+            String nonce = BookingReviews.issue(session, 1L, rawForm, instant);
+            assertThat(BookingReviews.verify(session, nonce, 1L, formatted, instant))
+                    .isEqualTo(BookingReviews.verify(session, nonce, 1L, rawForm, instant));
+            var wrong = new PublicBookingForm(original.serviceId(), original.professionalId(), original.date(),
+                    original.time(), original.customerName(), "17900001111", original.website());
+            org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                    BookingReviews.verify(session, nonce, 1L, wrong, instant))
+                    .isInstanceOf(br.com.agendafacilpro.service.InvalidRequestException.class);
+        }
+    }
+
+    @Test
     void reviewStepDoesNotPersistAppointment() {
         PublicBookingForm form = bookingForm();
         String view = controller.review(
                 "agenda-demo",
                 form,
                 new BeanPropertyBindingResult(form, "bookingForm"),
-                new ExtendedModelMap(),
+                new MockHttpServletRequest(), new ExtendedModelMap(),
                 new MockHttpServletResponse()
         );
 
@@ -186,6 +207,12 @@ class PublicBookingControllerFlowTest {
         assertThat(appointments.validated).isZero();
     }
 
+    private MockHttpServletRequest reviewed(PublicBookingForm form) {
+        var request = new MockHttpServletRequest();
+        request.setParameter("reviewNonce", BookingReviews.issue(request.getSession(), 1L, form, Instant.now()));
+        return request;
+    }
+
     @Test
     void finalConfirmationPersistsAppointment() {
         PublicBookingForm form = bookingForm();
@@ -193,7 +220,7 @@ class PublicBookingControllerFlowTest {
                 "agenda-demo",
                 form,
                 new BeanPropertyBindingResult(form, "bookingForm"),
-                new MockHttpServletRequest(),
+                reviewed(form),
                 new ExtendedModelMap(),
                 new MockHttpServletResponse()
         );
@@ -213,7 +240,7 @@ class PublicBookingControllerFlowTest {
                 "agenda-demo",
                 form,
                 new BeanPropertyBindingResult(form, "bookingForm"),
-                new MockHttpServletRequest(),
+                reviewed(form),
                 model,
                 response
         );
@@ -330,7 +357,7 @@ class PublicBookingControllerFlowTest {
         private LocalDate lastSlotsDate;
 
         FakeAppointmentService() {
-            super(null, null, null, null, null, null, null, null, null, null, null);
+            super(null, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         @Override
@@ -339,7 +366,7 @@ class PublicBookingControllerFlowTest {
         }
 
         @Override
-        public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot) {
+        public Appointment create(Establishment est, Long serviceId, Long professionalId, LocalDate date, LocalTime time, String name, String phone, String ip, String honeypot, String digest, String browser) {
             if (conflictOnCreate) {
                 throw new BookingConflictException(new IllegalStateException("simulated database conflict"));
             }

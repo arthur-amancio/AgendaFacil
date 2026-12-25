@@ -17,6 +17,7 @@ final class RuntimeEnvironmentValidator {
     }
 
     static void validate(Environment environment) {
+        BookingIpMode.parse(environment.getProperty("app.booking-ip-mode", "LEGACY_REMOTE_ADDR"));
         boolean prod = isActive(environment, PROD);
 
         if (prod && isActive(environment, DEV)) {

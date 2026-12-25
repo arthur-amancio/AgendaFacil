@@ -8,12 +8,58 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 
 import br.com.agendafacilpro.domain.Appointment;
 import br.com.agendafacilpro.domain.AppointmentStatus;
 
 public interface AppointmentRepo extends JpaRepository<Appointment, Long> {
+
+    interface Submission {
+        boolean getAdmitted();
+        Long getResult();
+    }
+
+    @Query(value = """
+            select admitted, appointment_id as result from booking_submissions
+            where establishment_id=:tenant and digest=:digest
+            """, nativeQuery = true)
+    Optional<Submission> submission(long tenant, String digest);
+
+    @Modifying
+    @Query(value = """
+            insert into booking_submissions(establishment_id, digest, admitted)
+            values (:tenant, :digest, :admitted)
+            """, nativeQuery = true)
+    void claim(long tenant, String digest, boolean admitted);
+
+    @Modifying
+    @Query(value = """
+            update booking_submissions set appointment_id=:result
+            where establishment_id=:tenant and digest=:digest and admitted and appointment_id is null
+            """, nativeQuery = true)
+    int completeSubmission(long tenant, String digest, long result);
+
+    @Modifying
+    @Query(value = """
+            delete from booking_submissions where (establishment_id, digest) in
+              (select establishment_id, digest from booking_submissions
+               where created_at < current_timestamp - interval '24 hours'
+               order by created_at limit 100 for update skip locked)
+            """, nativeQuery = true)
+    int pruneSubmissions();
+
+    @Query(value = "select reserve_booking_budget(:shop, :browser, :shopCap, :browserCap, :minutes)", nativeQuery = true)
+    boolean reserveBudget(long shop, String browser, int shopCap, int browserCap, int minutes);
+
+    @Modifying
+    @Query(value = """
+            delete from booking_budgets where (establishment_id, scope_key) in
+                (select establishment_id, scope_key from booking_budgets where expires_at <= current_timestamp
+                 order by expires_at limit 100 for update skip locked)
+            """, nativeQuery = true)
+    int pruneBudgets();
 
     // The PostgreSQL row is also used by provisioning; take this lock before altering the tenant's schedule.
     @Query(value = "select id from establishments where id = :establishmentId for update", nativeQuery = true)
@@ -83,6 +129,18 @@ public interface AppointmentRepo extends JpaRepository<Appointment, Long> {
       and a.startAt>:now
   """)
     long countFutureByPhone(@Param("establishmentId") Long establishmentId, @Param("phoneNormalized") String phoneNormalized, @Param("statuses") Collection<AppointmentStatus> statuses, @Param("now") LocalDateTime now);
+
+    // Only public bookings enter PENDING_APPROVAL. Manual bookings are always confirmed.
+    @Query(value = """
+            select coalesce(sum(extract(epoch from
+                (least(end_at, :dayEnd) - greatest(start_at, :dayStart)))), 0)
+            from appointments
+            where establishment_id = :establishmentId and professional_id = :professionalId
+              and status = 'PENDING_APPROVAL' and start_at < :dayEnd and end_at > :dayStart
+            """, nativeQuery = true)
+    BigDecimal pendingSeconds(@Param("establishmentId") Long establishmentId,
+            @Param("professionalId") Long professionalId, @Param("dayStart") LocalDateTime dayStart,
+            @Param("dayEnd") LocalDateTime dayEnd);
 
     @Query("""
     select a from Appointment a
