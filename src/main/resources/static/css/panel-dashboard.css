@@ -146,3 +146,20 @@
     transform: none;
   }
 }
+
+.dashboard-today-more {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 700px) {
+  .dashboard-today-copy strong,
+  .dashboard-today-copy small {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
