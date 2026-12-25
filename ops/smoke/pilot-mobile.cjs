@@ -20,7 +20,7 @@ assert.equal(email, 'admin@demo.local', 'Use only the seeded demo admin');
 const suffix = String(Date.now()).slice(-7);
 const contact = '1198' + suffix;
 const originalName = 'Teste Inicial ' + suffix;
-const publicName = 'Cliente de demonstração com sobrenome extenso ' + suffix;
+const publicName = 'Teste Público - Cliente de demonstração com sobrenome extenso ' + suffix;
 const manualName = 'Atendimento no balcão com nome comprido ' + suffix;
 
 function nextDate(iso, days) {
