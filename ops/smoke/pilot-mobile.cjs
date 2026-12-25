@@ -205,14 +205,31 @@ async function run() {
         assert.equal(await page.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
             'Keyboard can open secondary navigation');
         await page.keyboard.press('Enter');
-        await page.setJavaScriptEnabled(false);
-        await page.reload();
-        await menuSummary.focus();
-        await page.keyboard.press('Enter');
-        assert.equal(await page.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
+        const noJsContext = await browser.newContext({
+            viewport: { width: 390, height: 844 },
+            deviceScaleFactor: 1,
+            isMobile: true,
+            hasTouch: true,
+            serviceWorkers: 'block',
+            javaScriptEnabled: false
+        });
+        await noJsContext.route('**/*', (route) => {
+            if (new URL(route.request().url()).origin === base.origin) return route.continue();
+            return route.abort();
+        });
+        const noJsPage = await noJsContext.newPage();
+        noJsPage.setDefaultTimeout(10000);
+        await noJsPage.goto(new URL('/login', base).href);
+        await noJsPage.locator('[name=email]').fill(email);
+        await noJsPage.locator('[name=password]').fill(password);
+        await clickNav(noJsPage, noJsPage.getByRole('button', { name: 'Entrar', exact: true }), /\/panel(?:\?|$)/);
+        const noJsMenuSummary = noJsPage.locator('.panel-menu-disclosure > summary');
+        assert.equal(await noJsMenuSummary.isVisible(), true, 'Disclosure is visible without JavaScript');
+        await noJsMenuSummary.focus();
+        await noJsPage.keyboard.press('Enter');
+        assert.equal(await noJsPage.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
             'Native disclosure stays keyboard-accessible with JavaScript disabled');
-        await page.setJavaScriptEnabled(true);
-        await page.reload();
+        await noJsContext.close();
         for (const width of [320, 390]) {
             await page.setViewportSize({ width, height: 844 });
             await noOverflow(page, 'daily panel navigation at ' + width + 'px');
