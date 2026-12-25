@@ -142,6 +142,20 @@ async function run() {
         await page.locator('[name=email]').fill(email);
         await page.locator('[name=password]').fill(password);
         await clickNav(page, page.getByRole('button', { name: 'Entrar', exact: true }), /\/panel(?:\?|$)/);
+
+        phase = 'panel dashboard responsive summary';
+        await page.goto(new URL('/panel/resumo', base).href);
+        assert.equal(new URL(page.url()).pathname, '/panel/resumo');
+        assert.equal(await page.locator('.dashboard-today-item').count() + await page.locator('.dashboard-today-empty').count(), 1,
+            'Dashboard must show today appointments or the empty state');
+        assert.equal(await page.locator('link[rel=stylesheet][href*="panel-dashboard.css"]').count(), 1,
+            'Panel dashboard stylesheet must load');
+        assert.ok(!(await page.locator('main').innerText()).includes(contact), 'Phone must not appear in dashboard summary');
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await noOverflow(page, 'panel dashboard at ' + width + 'px');
+        }
+
         const dayForm = page.locator('.daily-date-form');
         await dayForm.locator('[name=date]').fill(chosenDate);
         await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?date=/);
