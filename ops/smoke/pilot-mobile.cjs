@@ -29,6 +29,11 @@ function nextDate(iso, days) {
     return date.toISOString().slice(0, 10);
 }
 
+function brazilianDate(iso) {
+    const [year, month, day] = iso.split('-');
+    return day + '/' + month + '/' + year;
+}
+
 async function noOverflow(page, label) {
     await page.evaluate(() => document.fonts.ready);
     const measured = await page.evaluate(() => ({
@@ -159,25 +164,44 @@ async function run() {
             url.hash = 'horarios-disponiveis';
             return url.href;
         };
+        async function assertSlotsInView(targetPage) {
+            await targetPage.waitForFunction(() => {
+                const target = document.querySelector('#horarios-disponiveis');
+                const rect = target.getBoundingClientRect();
+                const first = document.querySelector('a.slot.available');
+                const firstRect = first?.getBoundingClientRect();
+                const atScrollLimit = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+                return document.activeElement === target && rect.top >= -1 && rect.bottom <= innerHeight
+                    && (rect.top <= 32 || atScrollLimit)
+                    && (!firstRect || (firstRect.top >= 0 && firstRect.bottom <= innerHeight));
+            });
+        }
+        async function captureVisibleSlots(targetPage, name) {
+            if (!process.env.SMOKE_ARTIFACT_DIR) return;
+            await fs.mkdir(process.env.SMOKE_ARTIFACT_DIR, { recursive: true });
+            await targetPage.screenshot({ path: path.join(process.env.SMOKE_ARTIFACT_DIR, name + '.png') });
+        }
         async function chooseQuickDate(date) {
             await clickNav(page, page.locator('[data-quick-date="' + date + '"]'), dayUrl(date));
             assert.equal(await page.locator('#booking-date').inputValue(), date);
             assert.equal(await page.locator('[data-quick-date="' + date + '"]').getAttribute('aria-current'), 'date');
             assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
-            await page.waitForFunction(() => {
-                const target = document.querySelector('#horarios-disponiveis');
-                const rect = target.getBoundingClientRect();
-                return rect.top >= -1 && rect.top < innerHeight;
-            });
+            await assertSlotsInView(page);
         }
         async function chooseOtherDate(date) {
             await page.locator('#booking-date').fill(date);
             await clickNav(page, page.getByRole('button', { name: 'Ver horários desta data' }), dayUrl(date));
             assert.equal(await page.locator('#booking-date').inputValue(), date);
             assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
+            await assertSlotsInView(page);
         }
         await chooseQuickDate(tomorrow);
         assert.equal(await page.locator('[data-quick-date="' + today + '"]').getAttribute('aria-current'), null);
+        await clickNav(page, page.getByRole('link', { name: 'Trocar data', exact: true }), /#date-picker-title$/);
+        await page.waitForFunction(() => {
+            const rect = document.getElementById('date-picker-title').getBoundingClientRect();
+            return rect.top >= -1 && rect.bottom <= innerHeight;
+        });
         await chooseOtherDate(distantDate);
         assert.equal(await page.locator('.quick-date[aria-current="date"]').count(), 0);
 
@@ -193,6 +217,44 @@ async function run() {
             if (times.length >= 5) break;
         }
         assert.ok(times.length >= 5, 'Seed must offer enough future slots for booking and copy checks');
+        // Native anchors continue to work with JavaScript disabled.
+        const publicNoJsContext = await browser.newContext({
+            viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, javaScriptEnabled: false
+        });
+        await publicNoJsContext.route('**/*', route =>
+            new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
+        const publicNoJs = await publicNoJsContext.newPage();
+        await publicNoJs.goto(new URL('/agenda/agenda-demo', base).href);
+        await clickNav(publicNoJs, publicNoJs.locator('.service-choice').filter({ hasText: 'Atendimento Rápido' }), /\/horarios(?:\?|$)/);
+        const noJsQuick = publicNoJs.locator('[data-quick-date="' + chosenDate + '"]');
+        if (await noJsQuick.count()) await clickNav(publicNoJs, noJsQuick, dayUrl(chosenDate));
+        else {
+            await publicNoJs.locator('#booking-date').fill(chosenDate);
+            await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Ver horários desta data' }), dayUrl(chosenDate));
+        }
+        assert.equal(new URL(publicNoJs.url()).hash, '#horarios-disponiveis');
+        await publicNoJs.waitForLoadState('load');
+        const nativeHeading = publicNoJs.locator('#horarios-disponiveis');
+        const nativeInView = box => box && box.y + box.height > 0 && box.y < 844;
+        let noJsHeading = await nativeHeading.boundingBox();
+        // Browser fragment scrolling is native without JS and can settle after load.
+        for (let attempt = 0; attempt < 15 && !nativeInView(noJsHeading); attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            noJsHeading = await nativeHeading.boundingBox();
+        }
+        console.log('Native fragment without JS: ' + JSON.stringify(noJsHeading));
+        // If this browser does not move to its fragment automatically, ordinary scrolling
+        // still exposes exactly the same GET result, links and native disclosure.
+        if (!nativeInView(noJsHeading)) {
+            await nativeHeading.scrollIntoViewIfNeeded();
+            assert.ok(nativeInView(await nativeHeading.boundingBox()), 'Native result remains reachable by scrolling');
+        }
+        assert.equal(await publicNoJs.locator('a.slot.available').count(), times.length);
+        await clickNav(publicNoJs, publicNoJs.locator('a.slot.available').first(), /\/dados\?/);
+        assert.ok(await publicNoJs.locator('#customer-name').isVisible());
+        await clickNav(publicNoJs, publicNoJs.getByRole('link', { name: /Trocar horário/ }), dayUrl(chosenDate));
+        // Keep this read-only context for the occupied-day disclosure check below.
+
         const availableLinks = page.locator('a.slot.available');
         assert.equal(await availableLinks.count(), times.length);
         assert.equal(await page.locator('link[rel=stylesheet][href*="public-slots.css"]').count(), 1);
@@ -204,10 +266,13 @@ async function run() {
         }
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await page.reload({ waitUntil: 'load' });
+            await assertSlotsInView(page);
             await noOverflow(page, 'public slots at ' + width + 'px');
             assert.equal(await page.locator('#booking-date').inputValue(), chosenDate);
             assert.equal(await page.locator('.quick-date').count(), 7);
             assert.equal(await availableLinks.count(), times.length);
+            await captureVisibleSlots(page, 'public-slots-position-' + width);
             await captureEvidence(page, 'public-slots-' + width);
         }
         await page.setViewportSize({ width: 390, height: 844 });
@@ -340,11 +405,32 @@ async function run() {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(new URL('/panel', base).href);
 
+        const dateDetails = page.locator('.daily-date-disclosure');
+        const dateSummary = dateDetails.locator('summary');
+        assert.equal(await dateSummary.isVisible(), true, 'Compact Outra data control stays visible');
+        assert.match(await dateSummary.innerText(), /DD\/MM\/AAAA/);
+        assert.equal(await dateDetails.locator('[name=datePtBr]').isVisible(), false,
+            'Arbitrary date field starts collapsed');
+        await dateSummary.focus();
+        await page.keyboard.press('Enter');
         const dayForm = page.locator('.daily-date-form');
-        await dayForm.locator('[name=date]').fill(chosenDate);
-        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?date=.*#daily-agenda$/);
+        const ptBrInput = dayForm.locator('[name=datePtBr]');
+        assert.equal(await ptBrInput.isVisible(), true, 'Keyboard opens the date form');
+        assert.equal(await ptBrInput.getAttribute('inputmode'), 'text',
+            'Mobile keyboard must allow typing the slashes in a Brazilian date');
+        await ptBrInput.fill('31/02/2030');
+        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?datePtBr=31%2F02%2F2030#daily-agenda$/);
+        assert.equal(await page.getByRole('alert').filter({ hasText: 'Digite uma data válida' }).isVisible(), true,
+            'Impossible dates get a friendly validation error');
+        assert.equal(await ptBrInput.inputValue(), '31/02/2030', 'Invalid date remains available for correction');
+        await ptBrInput.fill('');
+        await ptBrInput.pressSequentially(brazilianDate(chosenDate), { delay: 20 });
+        await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), new RegExp('/panel\\?date=' + chosenDate + '#daily-agenda$'));
         assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
         assert.equal(new URL(page.url()).hash, '#daily-agenda', 'Date picker returns to the agenda');
+        assert.equal(await page.getByRole('heading', { level: 1 }).innerText(), 'Agenda do dia');
+        assert.ok((await page.locator('.daily-header .page-subtitle').innerText()).includes(brazilianDate(chosenDate)),
+            'Selected date stays visibly formatted in Brazilian order');
         const booking = page.locator('.daily-item').filter({ hasText: publicName });
         assert.equal(await booking.count(), 1);
         assert.ok(!(await page.locator('main').innerText()).includes(contact));
@@ -523,6 +609,7 @@ async function run() {
         phase = 'time block with blank optional fields';
         const selectedSlots = new URL(slotsUrl);
         selectedSlots.searchParams.set('date', chosenDate);
+        selectedSlots.hash = 'horarios-disponiveis';
         const stale = await context.newPage();
         const blockStart = times[2].slice(0, 5);
         const blockEndDate = new Date(chosenDate + 'T' + blockStart + ':00Z');
@@ -568,8 +655,40 @@ async function run() {
 
         phase = 'time block rejects stale public confirmation';
         await page.goto(selectedSlots.href);
-        assert.equal(await page.getByRole('link', { name: new RegExp('^Escolher horário ' + blockStart + ' até ') }).count(), 0);
-        assert.ok(await page.getByRole('group', { name: 'Horário ' + blockStart + ': Horário bloqueado pelo estabelecimento' }).isVisible());
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await page.reload({ waitUntil: 'load' });
+            await assertSlotsInView(page);
+            await noOverflow(page, 'occupied public day at ' + width + 'px');
+            const disclosure = page.locator('.unavailable-slots');
+            assert.equal(await disclosure.count(), 1);
+            assert.equal(await disclosure.evaluate(node => node.open), false, 'Unavailable slots start collapsed');
+            assert.ok(await page.locator('a.slot.available').count() > 0);
+            const availableBefore = await page.locator('a.slot.available').count();
+            for (const unavailable of [times[0], manualTime, times[2]]) {
+                const label = unavailable.slice(0, 5);
+                assert.equal(await page.getByRole('link', { name: new RegExp('^Escolher horário ' + label + ' até ') }).count(), 0);
+            }
+            await captureVisibleSlots(page, 'public-occupied-first-' + width);
+            await disclosure.locator('summary').click();
+            assert.equal(await disclosure.evaluate(node => node.open), true);
+            assert.equal(await disclosure.locator('a').count(), 0, 'Unavailable intervals never have booking links');
+            assert.ok(await disclosure.locator('.slot.off').count() >= 3);
+            assert.equal(await page.locator('a.slot.available').count(), availableBefore);
+            assert.ok(await disclosure.getByRole('group', {
+                name: new RegExp('^Horário ' + blockStart + ' até .*: Horário bloqueado pelo estabelecimento$')
+            }).isVisible());
+            await noOverflow(page, 'occupied public disclosure at ' + width + 'px');
+            await captureEvidence(page, 'public-occupied-disclosure-' + width);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await publicNoJs.reload({ waitUntil: 'load' });
+        const noJsUnavailable = publicNoJs.locator('.unavailable-slots');
+        assert.equal(await noJsUnavailable.count(), 1);
+        await noJsUnavailable.locator('summary').click();
+        assert.ok(await noJsUnavailable.locator('.slot.off').first().isVisible(), 'Native unavailable disclosure works without JavaScript');
+        assert.equal(await noJsUnavailable.locator('a').count(), 0);
+        await publicNoJsContext.close();
         const [rejected] = await Promise.all([
             stale.waitForResponse((res) => res.request().method() === 'POST'
                 && new URL(res.url()).pathname.endsWith('/confirmar')),
