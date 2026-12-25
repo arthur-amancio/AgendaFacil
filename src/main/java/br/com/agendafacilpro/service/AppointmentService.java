@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +57,8 @@ public class AppointmentService {
     private final BusinessHoursService businessHours;
     private final Clock clock;
     private final TransactionOperations transactions;
+    @Value("${app.booking-ip-mode:LEGACY_REMOTE_ADDR}")
+    private String bookingIpMode = "LEGACY_REMOTE_ADDR";
 
     public AppointmentService(AppointmentRepo a, CustomerRepo c, ServiceItemRepo s, ProfessionalRepo p, TimeBlockRepo b, BookingGuardService g, AppointmentViewUtil v, AppointmentAuditService audit, EstablishmentSettingsService settingsService, BusinessHoursService businessHours, Clock clock, TransactionOperations transactions) {
         appointments = a;
@@ -163,7 +166,8 @@ public class AppointmentService {
                 }
             }
             // Either sender may finish an interrupted admission. Recheck all booking rules under this lock.
-            Appointment saved = createAfterCheck(est, serviceId, professionalId, date, time, attendeeName, decision, ip);
+            Appointment saved = createAfterCheck(est, serviceId, professionalId, date, time, attendeeName, decision,
+                    "UNKNOWN".equals(bookingIpMode) ? null : ip);
             if (digest != null && appointments.completeSubmission(est.getId(), digest, saved.getId()) != 1) {
                 throw new IllegalStateException("Não foi possível concluir a solicitação.");
             }
@@ -184,6 +188,19 @@ public class AppointmentService {
             }
             appointments.pruneBudgets();
             var settings = settingsService.forEstablishment(est);
+            boolean unknownIp = "UNKNOWN".equals(bookingIpMode);
+            if (unknownIp && (!settings.isProtectedBookingEnabled() || !settings.isAttemptBudgetEnabled()
+                    || settings.getPendingMinutesPerProfessionalDay() == null
+                    || settings.getPendingMinutesPerProfessionalDay() < 1
+                    || settings.getPendingMinutesPerProfessionalDay() > 1440
+                    || settings.getSessionLimit() == null || settings.getSessionLimit() < 1
+                    || settings.getTenantLimit() == null || settings.getTenantLimit() < settings.getSessionLimit()
+                    || settings.getTenantLimit() > 200 || settings.getBudgetMinutes() == null
+                    || settings.getBudgetMinutes() < 1 || settings.getBudgetMinutes() > 60
+                    || browser == null || browser.isBlank() || digest == null || digest.isBlank())) {
+                return new BookingGuardService.Decision(false,
+                        "Não foi possível enviar agora. Fale com o estabelecimento pelo WhatsApp.", "");
+            }
             if (settings.isAttemptBudgetEnabled() && (browser == null || digest == null
                     || !appointments.reserveBudget(est.getId(), browser, settings.getTenantLimit(),
                             settings.getSessionLimit(), settings.getBudgetMinutes()))) {
@@ -191,7 +208,7 @@ public class AppointmentService {
                 return new BookingGuardService.Decision(false,
                         "Não foi possível enviar agora. Tente mais tarde ou fale com a loja pelo WhatsApp.", "");
             }
-            var decision = guard.check(est, phone, ip, honeypot);
+            var decision = guard.check(est, phone, ip, honeypot, !unknownIp);
             if (digest != null) appointments.claim(est.getId(), digest, decision.allowed());
             return decision;
         });

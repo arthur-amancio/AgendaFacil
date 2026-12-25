@@ -26,10 +26,19 @@ Não salvar senha real no código, em documentação ou em migrations novas. Use
 - `DB_USERNAME`
 - `DB_PASSWORD`
 - `APP_TIME_ZONE`
+- `APP_BOOKING_IP_MODE` (`LEGACY_REMOTE_ADDR` ou `UNKNOWN`; padrão legado)
 
 Em producao, todas essas variaveis sao obrigatorias, nao possuem fallback e sao
 validadas antes da inicializacao do banco. Mensagens de falha identificam apenas
 o nome da configuracao ausente, sem registrar o valor de secrets.
+
+No modo `UNKNOWN`, o IP não é usado como identidade nem persistido nas
+tentativas ou reservas públicas. A aplicação exige modo protegido e orçamento
+por sessão/loja ativos no estabelecimento, além da revisão pública vinculada à
+sessão. Limites por telefone, honeypot, capacidade pendente e idempotência
+continuam valendo. O orçamento compartilhado pode ser consumido e indisponível
+para clientes legítimos; essa configuração requer decisão operacional e não
+deve ser ativada automaticamente.
 
 As migrations historicas V1 e V5 contem dados locais de demonstracao e nao devem
 ser reescritas, pois podem ter sido aplicadas em bancos existentes. A V7 desativa
