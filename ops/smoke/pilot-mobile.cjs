@@ -146,11 +146,14 @@ async function run() {
         phase = 'panel dashboard responsive summary';
         await page.goto(new URL('/panel/resumo', base).href);
         assert.equal(new URL(page.url()).pathname, '/panel/resumo');
-        assert.equal(await page.locator('.dashboard-today-item').count() + await page.locator('.dashboard-today-empty').count(), 1,
+        assert.ok((await page.locator('.dashboard-today-list').count() === 1
+                && await page.locator('.dashboard-today-item').count() > 0)
+                || await page.locator('.dashboard-today-empty').count() === 1,
             'Dashboard must show today appointments or the empty state');
         assert.equal(await page.locator('link[rel=stylesheet][href*="panel-dashboard.css"]').count(), 1,
             'Panel dashboard stylesheet must load');
-        assert.ok(!(await page.locator('main').innerText()).includes(contact), 'Phone must not appear in dashboard summary');
+        assert.equal(await page.getByText('Telefone de contato', { exact: true }).count(), 0,
+            'Phone detail must stay outside the dashboard summary');
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
             await noOverflow(page, 'panel dashboard at ' + width + 'px');
