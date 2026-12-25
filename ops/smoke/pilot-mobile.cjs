@@ -195,7 +195,19 @@ async function run() {
             assert.equal(new URL(page.url()).hash, '#horarios-disponiveis');
             await assertSlotsInView(page);
         }
-        await chooseQuickDate(tomorrow);
+        // Investigate the transient blank frame without changing the navigation.
+        const traceDirectory = process.env.SMOKE_ARTIFACT_DIR;
+        if (traceDirectory) {
+            await fs.mkdir(traceDirectory, { recursive: true });
+            await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
+        }
+        try {
+            const start = Date.now();
+            await chooseQuickDate(tomorrow);
+            console.log('Public GET date navigation to focused result: ' + (Date.now() - start) + ' ms (test runner with trace)');
+        } finally {
+            if (traceDirectory) await context.tracing.stop({ path: path.join(traceDirectory, 'public-date-navigation.zip') });
+        }
         assert.equal(await page.locator('[data-quick-date="' + today + '"]').getAttribute('aria-current'), null);
         await clickNav(page, page.getByRole('link', { name: 'Trocar data', exact: true }), /#date-picker-title$/);
         await page.waitForFunction(() => {
@@ -252,6 +264,17 @@ async function run() {
         assert.equal(await publicNoJs.locator('a.slot.available').count(), times.length);
         await clickNav(publicNoJs, publicNoJs.locator('a.slot.available').first(), /\/dados\?/);
         assert.ok(await publicNoJs.locator('#customer-name').isVisible());
+        await noOverflow(publicNoJs, 'public data without JS');
+        await publicNoJs.locator('#customer-name').fill(originalName);
+        await publicNoJs.locator('#customer-phone').fill(contact);
+        await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
+        assert.ok(await publicNoJs.getByText(originalName, { exact: true }).isVisible());
+        assert.ok(await publicNoJs.getByText(contact, { exact: true }).isVisible());
+        await noOverflow(publicNoJs, 'public review without JS');
+        mobilePage(publicNoJs, 'public review without JS');
+        await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
+        assert.equal(await publicNoJs.locator('#customer-name').inputValue(), originalName);
+        assert.equal(await publicNoJs.locator('#customer-phone').inputValue(), contact);
         await clickNav(publicNoJs, publicNoJs.getByRole('link', { name: /Trocar horário/ }), dayUrl(chosenDate));
         // Keep this read-only context for the occupied-day disclosure check below.
 
@@ -282,7 +305,75 @@ async function run() {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         assert.equal(await availableLinks.first().evaluate((link) => getComputedStyle(link).transitionDuration), '0s');
         await page.emulateMedia({ reducedMotion: 'no-preference' });
+        async function checkCompactSummary(targetPage, phaseLabel, buttonName, expectedLabels) {
+            const summary = targetPage.locator('.booking-summary.inline');
+            const stylesheet = targetPage.locator('link[rel=stylesheet][href*="public-compact-summary.css"]');
+            assert.equal(await stylesheet.count(), 1);
+            await targetPage.waitForFunction(() => document.querySelector('link[href*="public-compact-summary.css"]').sheet);
+            const entries = await summary.locator('dl > div').evaluateAll(rows => rows.map(row => ({
+                label: row.querySelector('dt').textContent.trim(), value: row.querySelector('dd').textContent.trim()
+            })));
+            for (const label of expectedLabels) assert.ok(entries.some(entry => entry.label === label && entry.value), phaseLabel + ': ' + label);
+            assert.equal(entries.find(entry => entry.label === 'Data').value, brazilianDate(chosenDate));
+            assert.equal(entries.find(entry => entry.label === 'Horário').value, times[0].slice(0, 5));
+            const price = entries.find(entry => entry.label === 'Valor');
+            if (price) assert.match(price.value, /^R\$\s*[\d.]+,\d{2}$/);
+            for (const width of [320, 390, 1440]) {
+                await targetPage.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+                await noOverflow(targetPage, phaseLabel + ' at ' + width + 'px');
+                const measurement = await summary.evaluate(async box => {
+                    const sheet = document.querySelector('link[href*="public-compact-summary.css"]').sheet;
+                    const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                    await settle();
+                    const compact = box.getBoundingClientRect().height;
+                    const columns = getComputedStyle(box.querySelector('dl')).gridTemplateColumns.split(' ').length;
+                    const visible = [...box.querySelectorAll('dt, dd')].every(el => {
+                        const rect = el.getBoundingClientRect();
+                        return rect.width > 0 && rect.height > 0
+                            && el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).visibility === 'visible';
+                    });
+                    let original;
+                    try {
+                        sheet.disabled = true;
+                        await settle();
+                        original = box.getBoundingClientRect().height;
+                    } finally {
+                        sheet.disabled = false;
+                        await settle();
+                    }
+                    return { compact, original, columns, visible };
+                });
+                assert.ok(measurement.visible, phaseLabel + ': all labels/values visible at ' + width + 'px');
+                if (width <= 700) {
+                    assert.equal(measurement.columns, 1);
+                    assert.ok(measurement.compact <= measurement.original * .9,
+                        phaseLabel + ': summary height should shrink by >=10% at ' + width + 'px: ' + JSON.stringify(measurement));
+                } else {
+                    assert.equal(measurement.columns, 2);
+                    assert.ok(Math.abs(measurement.compact - measurement.original) <= 1,
+                        phaseLabel + ': desktop layout remains unchanged');
+                }
+                console.log(phaseLabel + ' summary at ' + width + 'px: ' +
+                    measurement.original.toFixed(1) + ' → ' + measurement.compact.toFixed(1) + ' px');
+                assert.deepEqual(await summary.locator('dl > div').evaluateAll(rows => rows.map(row => ({
+                    label: row.querySelector('dt').textContent.trim(), value: row.querySelector('dd').textContent.trim()
+                }))), entries, phaseLabel + ': layout must never alter booking summary values');
+                const cta = targetPage.getByRole('button', { name: buttonName, exact: true });
+                assert.ok((await cta.boundingBox()).height >= 44, 'CTA target must be at least 44px');
+                await captureEvidence(targetPage, phaseLabel + '-' + width);
+            }
+            await targetPage.setViewportSize({ width: 390, height: 844 });
+            await targetPage.emulateMedia({ reducedMotion: 'reduce' });
+            const cta = targetPage.getByRole('button', { name: buttonName, exact: true });
+            await cta.focus();
+            assert.equal(await cta.evaluate(el => document.activeElement === el), true);
+            assert.equal(await cta.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+            await targetPage.emulateMedia({ reducedMotion: 'no-preference' });
+            await noOverflow(targetPage, phaseLabel + ' back at 390px');
+        }
         await clickNav(page, availableLinks.first(), /\/dados\?/);
+        await checkCompactSummary(page, 'public-data-compact', 'Revisar agendamento',
+            ['Serviço', 'Duração', 'Profissional', 'Data', 'Horário']);
         await page.locator('#customer-name').fill(originalName);
         await page.locator('#customer-phone').fill(contact);
         await noOverflow(page, 'public data');
@@ -290,6 +381,11 @@ async function run() {
         phase = 'review and edit round trip';
         await clickNav(page, page.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
         assert.ok((await page.locator('main').innerText()).includes(originalName));
+        await checkCompactSummary(page, 'public-review-compact', 'Confirmar agendamento',
+            ['Serviço', 'Duração', 'Profissional', 'Data', 'Horário', 'Pessoa atendida', 'WhatsApp de contato']);
+        assert.equal(await page.locator('input[name=customerName]').inputValue(), originalName);
+        assert.equal(await page.locator('input[name=customerPhone]').inputValue(), contact);
+        mobilePage(page, phase);
         await noOverflow(page, phase);
         await clickNav(page, page.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
         assert.equal(await page.locator('#customer-name').inputValue(), originalName);
@@ -437,6 +533,8 @@ async function run() {
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
             await noOverflow(page, 'daily agenda at ' + width + 'px');
+            assert.equal(await page.locator('#daily-agenda-date time').innerText(), brazilianDate(chosenDate));
+            assert.equal(await page.locator('.daily-results-count').innerText(), String(await page.locator('.daily-item').count()));
             await captureEvidence(page, 'daily-agenda-' + width);
         }
         await page.setViewportSize({ width: 390, height: 844 });
@@ -447,6 +545,13 @@ async function run() {
         assert.equal(new URL(page.url()).hash, '#daily-agenda', 'Day navigation keeps the agenda anchor');
         assert.equal(await page.locator('#daily-agenda').evaluate((agenda) => document.activeElement === agenda), true,
             'Day navigation moves focus to the agenda target');
+        assert.equal(await page.locator('#daily-agenda-date time').innerText(), brazilianDate(nextDate(chosenDate, 1)));
+        assert.equal(await page.locator('.daily-results-count').innerText(), String(await page.locator('.daily-item').count()));
+        await page.waitForFunction(() => {
+            const rect = document.getElementById('daily-agenda-date').getBoundingClientRect();
+            return rect.top >= -1 && rect.bottom <= innerHeight;
+        });
+        await captureVisibleSlots(page, 'daily-next-date-visible-390');
         await page.goto(new URL('/panel?date=' + chosenDate, base).href);
         await clickNav(page, booking, /\/panel\/appointments\/\d+/);
         assert.match(await page.getByRole('heading', { level: 1 }).innerText(), /Teste Público/);

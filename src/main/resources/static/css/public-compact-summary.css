@@ -1,0 +1,69 @@
+/* Only the data/review screens at phone/tablet sizes; desktop and other views are unchanged. */
+@media (max-width: 700px) {
+  .public-details-step .booking-main-card {
+    padding: var(--space-4);
+  }
+  .public-details-step .booking-main-card > h1 {
+    margin-bottom: var(--space-2);
+  }
+  .public-details-step .booking-summary.inline {
+    padding: var(--space-3);
+  }
+  .public-details-step .summary-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+    margin-bottom: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+  .public-details-step .summary-heading .eyebrow { margin: 0; }
+  .public-details-step .summary-heading > strong { font-size: var(--text-sm); }
+  .public-details-step .booking-summary.inline dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .public-details-step .booking-summary.inline .summary-item {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: 2px 0;
+  }
+  .public-details-step .booking-summary.inline .summary-item dt {
+    font-size: var(--text-sm);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .public-details-step .booking-summary.inline .summary-item dd {
+    font-size: var(--text-sm);
+    line-height: 1.4;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .public-details-step .booking-summary.inline .summary-item-priority {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .public-details-step .booking-summary dd.summary-important {
+    width: fit-content;
+    max-width: 100%;
+    padding: 2px var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .public-details-step .customer-form {
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+  .public-details-step .form-reassurance,
+  .public-details-step .confirmation-note {
+    padding: var(--space-3);
+  }
+  .public-details-step .confirmation-note { margin: var(--space-3) 0; }
+  .public-details-step .review-actions { gap: var(--space-2); }
+  .public-details-step .customer-form input:not([type="hidden"]),
+  .public-details-step .customer-form .btn,
+  .public-details-step .review-actions .btn { min-height: 44px; }
+}

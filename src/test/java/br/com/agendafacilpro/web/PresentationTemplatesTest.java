@@ -255,6 +255,35 @@ class PresentationTemplatesTest {
     }
 
     @Test
+    void selectedDateIsRepeatedInDailyResultsWithMachineReadableDateAndCount() throws Exception {
+        model.addAttribute("selectedDate", DATE.plusDays(2));
+        String html = render("panel/daily-agenda");
+        assertThat(html).contains("aria-describedby=\"daily-agenda-date\"", "id=\"daily-agenda-date\"",
+                "datetime=\"2030-01-09\">09/01/2030", "aria-label=\"1 agendamento\"");
+        assertThat(html.indexOf("id=\"daily-agenda-date\"")).isLessThan(html.indexOf("class=\"daily-list\""));
+        model.addAttribute("dayRows", List.of());
+        assertThat(render("panel/daily-agenda")).contains("09/01/2030", "aria-label=\"0 agendamentos\"",
+                "Nenhum agendamento para este dia.");
+    }
+
+    @Test
+    void compactSummaryPreservesBookingDetailsAndPriceVisibility() throws Exception {
+        for (String template : List.of("public/data", "public/confirm")) {
+            String html = render(template);
+            assertThat(html).contains("/css/public-compact-summary.css", "Atendimento completo",
+                    "Profissional de demonstração", "60 min", "R$ 120,00", "07/01/2030", "09:00");
+        }
+        String review = render("public/confirm");
+        assertThat(review).contains("Cliente de demonstração", "11999999999",
+                "name=\"customerName\" value=\"Cliente de demonstração\"",
+                "name=\"customerPhone\" value=\"11999999999\"")
+                .doesNotContain("customerName=", "customerPhone=");
+        ((EstablishmentSettings) model.get("settings")).setShowPricesOnPublicPage(false);
+        assertThat(render("public/data")).doesNotContain("R$ 120,00", "<dt>Valor</dt>");
+        assertThat(render("public/confirm")).doesNotContain("R$ 120,00", "<dt>Valor</dt>");
+    }
+
+    @Test
     void manualConflictFormKeepsSubmittedDataAndAcceptsMinuteAnchoredTimes() throws Exception {
         model.addAttribute("manualRequest", new ManualAppointmentRequest(
                 "Ana Cliente", "17988887777", 2L, 3L, DATE.plusDays(1), LocalTime.of(9, 5), "Uma nota", true));
