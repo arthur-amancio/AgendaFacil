@@ -223,6 +223,33 @@ async function run() {
             'A shared contact must not rename an earlier booking');
         mobilePage(page, phase);
 
+        phase = 'weekly calendar navigation';
+        const weekUrl = new URL('/panel/agenda', base);
+        weekUrl.searchParams.set('startDate', chosenDate);
+        weekUrl.searchParams.set('professionalId', professionalId);
+        await page.goto(weekUrl.href);
+        assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
+        assert.equal(await page.locator('.calendar-column').count(), 7);
+        assert.equal(await page.locator('.calendar-event').filter({ hasText: publicName }).count(), 1);
+        assert.equal(await page.locator('.calendar-event').filter({ hasText: manualName }).count(), 1);
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await noOverflow(page, 'weekly calendar at ' + width + 'px');
+            assert.equal(await page.locator('.calendar-column.is-selected').count(), 1);
+            await captureEvidence(page, 'panel-week-' + width);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        const nextWeekHref = await page.getByRole('link', { name: 'Próxima semana' }).getAttribute('href');
+        await page.goto(new URL(nextWeekHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('startDate'), nextDate(chosenDate, 7));
+        const previousWeekHref = await page.getByRole('link', { name: 'Semana anterior' }).getAttribute('href');
+        await page.goto(new URL(previousWeekHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
+        const weekEvent = page.locator('.calendar-event').filter({ hasText: publicName }).first();
+        await clickNav(page, weekEvent, /\/panel\/appointments\/\d+/);
+        await clickNav(page, page.getByRole('link', { name: 'Voltar para o dia' }), /\/panel\?date=/);
+        assert.equal(new URL(page.url()).searchParams.get('date'), chosenDate);
+
         phase = 'copy slot selection';
         await clickNav(page, page.getByRole('link', { name: 'Copiar horários' }), /\/panel\/copy-slots/);
         const filter = page.locator('[data-slot-filter-form]');
