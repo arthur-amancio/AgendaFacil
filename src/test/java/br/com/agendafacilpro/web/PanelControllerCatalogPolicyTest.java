@@ -89,7 +89,13 @@ class PanelControllerCatalogPolicyTest {
         LocalDate selected = LocalDate.of(2030, 1, 9);
         ExtendedModelMap model = new ExtendedModelMap();
 
-        String view = controller.agenda(selected, selected.plusDays(1), 7L,
+        DashboardService fakeDashboard = mock(DashboardService.class);
+        when(fakeDashboard.data(org.mockito.ArgumentMatchers.eq(1L), any(DashboardService.Filter.class)))
+                .thenReturn(new DashboardService.Data(java.util.List.of(), java.util.List.of(), java.util.List.of(),
+                        java.util.List.of(), java.util.List.of(), java.util.List.of()));
+        PanelController panel = new PanelController(current, fakeDashboard, appointments, services, professionals,
+                blocks, customers, settings, businessHours, clock);
+        String view = panel.agenda(selected, selected.plusDays(1), 7L,
                 br.com.agendafacilpro.domain.AppointmentStatus.PENDING_APPROVAL, model);
 
         assertThat(view).isEqualTo("panel/agenda");
