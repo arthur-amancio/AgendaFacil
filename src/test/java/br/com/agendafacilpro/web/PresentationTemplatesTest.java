@@ -107,6 +107,7 @@ class PresentationTemplatesTest {
         model.addAttribute("activeProfessionals", List.of(professional));
         model.addAttribute("activeServices", List.of(service));
         model.addAttribute("selectedDate", DATE);
+        model.addAttribute("dateInput", "07/01/2030");
         model.addAttribute("selectedTime", LocalTime.of(9, 0));
         model.addAttribute("todayDate", DATE);
         model.addAttribute("next7Date", DATE.plusDays(6));
@@ -245,7 +246,8 @@ class PresentationTemplatesTest {
     void dailyAgendaKeepsContactBehindDetailsAndPreservesDate() throws Exception {
         String day = render("panel/daily-agenda");
         assertThat(day).contains("Oitavo cliente", "/panel/appointments/8?date=" + DATE,
-                "/panel/appointments/new?date=" + DATE, "/panel/copy-slots?date=" + DATE)
+                "/panel/appointments/new?date=" + DATE, "/panel/copy-slots?date=" + DATE,
+                "Outra data", "DD/MM/AAAA", "name=\"datePtBr\"", "value=\"07/01/2030\"")
                 .doesNotContain("11912345678", "wa.me");
         assertThat(render("panel/appointment-detail")).contains("/panel?date=" + DATE,
                 "https://wa.me/5511912345678");

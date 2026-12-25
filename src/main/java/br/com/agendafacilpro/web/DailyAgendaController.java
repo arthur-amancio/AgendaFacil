@@ -2,6 +2,9 @@ package br.com.agendafacilpro.web;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -16,6 +19,11 @@ import br.com.agendafacilpro.service.DailyAgendaService;
 
 @Controller
 public class DailyAgendaController {
+    private static final DateTimeFormatter BRAZILIAN_DATE =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final String INVALID_BRAZILIAN_DATE =
+            "Digite uma data válida no formato DD/MM/AAAA, por exemplo 25/12/2026.";
+
     private final CurrentUserService current;
     private final DailyAgendaService agenda;
     private final Clock clock;
@@ -28,10 +36,22 @@ public class DailyAgendaController {
 
     @GetMapping("/panel")
     String day(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+               @RequestParam(required = false) String datePtBr,
                Model model) {
         AppUser user = shell(model);
+        if (datePtBr != null) {
+            try {
+                LocalDate parsed = LocalDate.parse(datePtBr.trim(), BRAZILIAN_DATE);
+                return "redirect:/panel?date=" + parsed + "#daily-agenda";
+            } catch (DateTimeParseException invalidDate) {
+                model.addAttribute("dateError", INVALID_BRAZILIAN_DATE);
+                model.addAttribute("dateInput", datePtBr);
+            }
+        }
         LocalDate today = LocalDate.now(clock);
         LocalDate selected = date == null ? today : date;
+        model.addAttribute("dateInput", datePtBr == null
+                ? BRAZILIAN_DATE.format(selected) : datePtBr);
         model.addAttribute("selectedDate", selected);
         model.addAttribute("todayDate", today);
         model.addAttribute("previousDate", selected.minusDays(1));

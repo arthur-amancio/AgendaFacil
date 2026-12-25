@@ -3388,5 +3388,7 @@ input[type="checkbox"], input[type="radio"] {
   .admin-page .side-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; }
   .admin-page .side-nav a { min-height: 44px; padding: .45rem .55rem; }
   .admin-page .side-footer { margin-top: .25rem; gap: .35rem; }
+  .admin-page .side-footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-page .side-footer form { margin: 0; }
   .admin-page .side-footer .btn { min-height: 44px; }
 }

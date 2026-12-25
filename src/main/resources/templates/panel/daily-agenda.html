@@ -30,10 +30,23 @@
         <a class="btn secondary" th:href="@{|/panel#daily-agenda|}">Hoje</a>
         <a class="btn secondary" th:href="@{|/panel?date=${nextDate}#daily-agenda|}">Próximo dia</a>
       </nav>
-      <form class="filter-form daily-date-form" th:action="@{|/panel#daily-agenda|}" method="get">
-        <label>Ir para a data <input name="date" type="date" th:value="${selectedDate}" required></label>
-        <button class="btn secondary" type="submit">Ver dia</button>
-      </form>
+      <details class="daily-date-disclosure" th:attr="open=${dateError != null ? 'open' : null}">
+        <summary>Outra data <span>DD/MM/AAAA</span></summary>
+        <form class="filter-form daily-date-form" th:action="@{|/panel#daily-agenda|}" method="get">
+          <label for="daily-date-pt-br">Data (DD/MM/AAAA)
+          <input id="daily-date-pt-br" name="datePtBr" type="text" inputmode="text"
+                   autocomplete="off" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"
+                   placeholder="DD/MM/AAAA" aria-describedby="daily-date-format"
+                   th:attr="aria-describedby=${dateError != null ? 'daily-date-format daily-date-error' : 'daily-date-format'},aria-invalid=${dateError != null}"
+                   th:value="${dateInput}" required>
+          </label>
+          <small id="daily-date-format">Use dia/mês/ano, por exemplo 25/12/2026.</small>
+          <button class="btn secondary" type="submit">Ver dia</button>
+          <p class="daily-date-error" th:if="${dateError != null}" th:text="${dateError}" role="alert" id="daily-date-error">
+            Digite uma data válida no formato DD/MM/AAAA.
+          </p>
+        </form>
+      </details>
       <div class="section-title">
         <h2 id="daily-agenda-title">Agendamentos</h2>
         <span th:text="${#lists.size(dayRows)}">0</span>
