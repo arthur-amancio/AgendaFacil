@@ -230,7 +230,7 @@ async function run() {
         weekUrl.searchParams.set('calendarStart', chosenDate);
         weekUrl.searchParams.set('selectedDate', chosenDate);
         weekUrl.searchParams.set('professionalId', professionalId);
-        await page.goto(weekUrl.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.goto(weekUrl.href, { waitUntil: 'domcontentloaded' });
         assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
         assert.equal(await page.locator('.calendar-column').count(), 7);
         assert.equal(await page.locator('.calendar-event').filter({ hasText: publicName }).count(), 1);
