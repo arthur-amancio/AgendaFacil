@@ -39,6 +39,12 @@ async function noOverflow(page, label) {
         label + ': horizontal overflow (' + measured.scroll + 'px vs ' + measured.width + 'px)');
 }
 
+async function captureEvidence(page, name) {
+    if (!process.env.SMOKE_ARTIFACT_DIR) return;
+    await fs.mkdir(process.env.SMOKE_ARTIFACT_DIR, { recursive: true });
+    await page.screenshot({ path: path.join(process.env.SMOKE_ARTIFACT_DIR, name + '.png'), fullPage: true });
+}
+
 async function clickNav(page, locator, url) {
     await locator.click();
     try {
@@ -104,7 +110,28 @@ async function run() {
         }
         assert.ok(times.length >= 5, 'Seed must offer enough future slots for booking and copy checks');
         const availableLinks = page.locator('a.slot.available');
-        await noOverflow(page, phase);
+        assert.equal(await availableLinks.count(), times.length);
+        assert.equal(await page.locator('link[rel=stylesheet][href*="public-slots.css"]').count(), 1);
+        assert.ok(await page.locator('.slot-period-title').count() > 0);
+        for (const link of await availableLinks.all()) {
+            const start = (await link.locator('b').innerText()).trim();
+            const end = (await link.locator('span').innerText()).trim();
+            assert.equal(await link.getAttribute('aria-label'), 'Escolher horário ' + start + ' ' + end);
+        }
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await noOverflow(page, 'public slots at ' + width + 'px');
+            assert.equal(await page.locator('#booking-date').inputValue(), chosenDate);
+            assert.equal(await availableLinks.count(), times.length);
+            await captureEvidence(page, 'public-slots-' + width);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await noOverflow(page, 'public slots after returning to 390px');
+        await availableLinks.first().focus();
+        assert.equal(await availableLinks.first().evaluate((link) => link === document.activeElement), true);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await availableLinks.first().evaluate((link) => getComputedStyle(link).transitionDuration), '0s');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
         await clickNav(page, availableLinks.first(), /\/dados\?/);
         await page.locator('#customer-name').fill(originalName);
         await page.locator('#customer-phone').fill(contact);
@@ -142,6 +169,26 @@ async function run() {
         await page.locator('[name=email]').fill(email);
         await page.locator('[name=password]').fill(password);
         await clickNav(page, page.getByRole('button', { name: 'Entrar', exact: true }), /\/panel(?:\?|$)/);
+
+        phase = 'panel dashboard responsive summary';
+        await page.goto(new URL('/panel/resumo', base).href);
+        assert.equal(new URL(page.url()).pathname, '/panel/resumo');
+        assert.ok((await page.locator('.dashboard-today-list').count() === 1
+                && await page.locator('.dashboard-today-item').count() > 0)
+                || await page.locator('.dashboard-today-empty').count() === 1,
+            'Dashboard must show today appointments or the empty state');
+        assert.equal(await page.locator('link[rel=stylesheet][href*="panel-dashboard.css"]').count(), 1,
+            'Panel dashboard stylesheet must load');
+        assert.equal(await page.getByText('Telefone de contato', { exact: true }).count(), 0,
+            'Phone detail must stay outside the dashboard summary');
+        for (const width of [320, 390, 1440]) {
+            await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+            await noOverflow(page, 'panel dashboard at ' + width + 'px');
+            await captureEvidence(page, 'panel-dashboard-' + width);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(new URL('/panel', base).href);
+
         const dayForm = page.locator('.daily-date-form');
         await dayForm.locator('[name=date]').fill(chosenDate);
         await clickNav(page, dayForm.getByRole('button', { name: 'Ver dia' }), /\/panel\?date=/);
@@ -238,7 +285,7 @@ async function run() {
         blockEndDate.setUTCMinutes(blockEndDate.getUTCMinutes() + 30);
         const blockEnd = blockEndDate.toISOString().slice(0, 16);
         await stale.goto(selectedSlots.href);
-        await clickNav(stale, stale.getByRole('link', { name: 'Escolher horário ' + blockStart, exact: true }), /\/dados\?/);
+        await clickNav(stale, stale.getByRole('link', { name: new RegExp('^Escolher horário ' + blockStart + ' até ') }), /\/dados\?/);
         await stale.locator('#customer-name').fill('Cliente bloqueio ' + suffix);
         await stale.locator('#customer-phone').fill(contact);
         await clickNav(stale, stale.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
@@ -277,7 +324,7 @@ async function run() {
 
         phase = 'time block rejects stale public confirmation';
         await page.goto(selectedSlots.href);
-        assert.equal(await page.getByRole('link', { name: 'Escolher horário ' + blockStart, exact: true }).count(), 0);
+        assert.equal(await page.getByRole('link', { name: new RegExp('^Escolher horário ' + blockStart + ' até ') }).count(), 0);
         assert.ok(await page.getByRole('group', { name: 'Horário ' + blockStart + ': Horário bloqueado pelo estabelecimento' }).isVisible());
         const [rejected] = await Promise.all([
             stale.waitForResponse((res) => res.request().method() === 'POST'
@@ -313,7 +360,7 @@ async function run() {
         filtered.searchParams.set('date', chosenDate);
         await page.goto(filtered.href);
         assert.ok(await page.getByRole('row').filter({ hasText: midnightTitle }).isVisible());
-        console.log('Pilot mobile smoke passed: public edit/receipt, daily detail, manual booking, copy slots, time blocks and disabled Pix.');
+        console.log('Pilot mobile smoke passed: public slots 320/390/1440, public edit/receipt, daily detail, manual booking, copy slots, time blocks and disabled Pix.');
     } catch (error) {
         if (page && process.env.SMOKE_ARTIFACT_DIR) {
             try {
