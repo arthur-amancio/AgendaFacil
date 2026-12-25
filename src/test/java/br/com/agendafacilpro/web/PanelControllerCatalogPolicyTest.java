@@ -93,7 +93,7 @@ class PanelControllerCatalogPolicyTest {
         ExtendedModelMap model = new ExtendedModelMap();
 
         DashboardService fakeDashboard = mock(DashboardService.class);
-        when(fakeDashboard.data(org.mockito.ArgumentMatchers.eq(1L), any(DashboardService.Filter.class)))
+        when(fakeDashboard.data(org.mockito.ArgumentMatchers.eq(1L), any(DashboardService.Filter.class), org.mockito.ArgumentMatchers.eq(calendarStart)))
                 .thenReturn(new DashboardService.Data(java.util.List.of(), java.util.List.of(), java.util.List.of(),
                         java.util.List.of(), java.util.List.of(), java.util.List.of()));
         PanelController panel = new PanelController(current, fakeDashboard, appointments, services, professionals,
