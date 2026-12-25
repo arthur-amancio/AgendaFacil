@@ -330,7 +330,11 @@ async function run() {
         await page.setViewportSize({ width: 1440, height: 960 });
         await noOverflow(page, 'daily panel navigation at 1440px');
         assert.equal(await menuSummary.isVisible(), false, 'Desktop does not show the disclosure trigger');
-        assert.equal(await page.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
+        // The matchMedia change event opens the native disclosure asynchronously after resize.
+        const desktopClients = page.getByRole('link', { name: 'Clientes', exact: true });
+        await desktopClients.waitFor({ state: 'visible' });
+        assert.equal(await page.locator('.panel-menu-disclosure').evaluate(menu => menu.open), true);
+        assert.equal(await desktopClients.isVisible(), true,
             'Desktop keeps secondary navigation visible');
         assert.equal(await page.getByRole('button', { name: 'Sair' }).isVisible(), true);
         await page.setViewportSize({ width: 390, height: 844 });
