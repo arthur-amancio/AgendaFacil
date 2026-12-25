@@ -88,7 +88,7 @@ public class DashboardService {
         return new Data(
                 metrics,
                 appointments.findByEstablishmentIdAndStatusOrderByStartAtAsc(est, AppointmentStatus.PENDING_APPROVAL),
-                week(est, today, filter.professionalId()),
+                week(est, filterStart, filter.professionalId()),
                 appointments.findByEstablishmentIdAndStartAtBetweenOrderByStartAtAsc(est, start, end),
                 agenda,
                 appointments.findTop20ByEstablishmentIdAndStatusInOrderByStartAtDesc(est, List.of(AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW, AppointmentStatus.COMPLETED, AppointmentStatus.EXPIRED))
