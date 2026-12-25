@@ -84,6 +84,18 @@ public interface AppointmentRepo extends JpaRepository<Appointment, Long> {
   """)
     long countFutureByPhone(@Param("establishmentId") Long establishmentId, @Param("phoneNormalized") String phoneNormalized, @Param("statuses") Collection<AppointmentStatus> statuses, @Param("now") LocalDateTime now);
 
+    // Only public bookings enter PENDING_APPROVAL. Manual bookings are always confirmed.
+    @Query(value = """
+            select coalesce(sum(extract(epoch from
+                (least(end_at, :dayEnd) - greatest(start_at, :dayStart)))), 0)
+            from appointments
+            where establishment_id = :establishmentId and professional_id = :professionalId
+              and status = 'PENDING_APPROVAL' and start_at < :dayEnd and end_at > :dayStart
+            """, nativeQuery = true)
+    BigDecimal pendingSeconds(@Param("establishmentId") Long establishmentId,
+            @Param("professionalId") Long professionalId, @Param("dayStart") LocalDateTime dayStart,
+            @Param("dayEnd") LocalDateTime dayEnd);
+
     @Query("""
     select a from Appointment a
     where a.establishment.id=:establishmentId

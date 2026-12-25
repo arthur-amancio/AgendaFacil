@@ -486,6 +486,143 @@ class AppointmentOverlapPostgresIntegrationTest {
         assertThat(attempts(data)).isEqualTo(3);
     }
 
+    @Test
+    void protectedModeCapsPendingMinutesButPreservesManualConfirmedBookings() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        jdbc.update("update establishment_settings set protected_booking_enabled=true,pending_minutes_per_professional_day=60,new_client_requires_approval=false where establishment_id=?", data.establishmentId());
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
+        assertThat(jdbc.queryForObject("select status from appointments where establishment_id=?", String.class, data.establishmentId())).isEqualTo("PENDING_APPROVAL");
+        assertThat(confirm(data, "17987654321", "", 1)).isEqualTo(400);
+        assertThat(attempts(data)).isEqualTo(2);
+        assertThat(appointmentService.createManual(establishment(data), null,
+                new ManualAppointmentRequest("Manual", "17987654321", data.serviceId(), data.professionalId(), NINE.toLocalDate(), NINE.plusHours(2).toLocalTime(), null, false)).getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+    }
+
+    @Test
+    void protectedCapacityAllowsExactCapAndDifferentProfessionalsAndTenants() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        jdbc.update("update establishment_settings set protected_booking_enabled=true,pending_minutes_per_professional_day=60 where establishment_id=?", data.establishmentId());
+        jdbc.update("update service_items set duration_minutes=30 where id=?", data.serviceId());
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
+        assertThat(confirm(data, "17987654322", "", 1)).isEqualTo(302);
+        assertThat(confirm(data, "17987654321", "", 2)).isEqualTo(400);
+        assertThat(attempts(data)).isEqualTo(3);
+        var other = data.withProfessional(insertProfessional(data.establishmentId()));
+        jdbc.update("insert into professional_services(professional_id,service_item_id) values (?,?)", other.professionalId(), data.serviceId());
+        assertThat(confirm(other, "17987654323", "", 2)).isEqualTo(302);
+        var secondTenant = bookingData();
+        enableBooking(secondTenant);
+        jdbc.update("update establishment_settings set protected_booking_enabled=true,pending_minutes_per_professional_day=60 where establishment_id=?", secondTenant.establishmentId());
+        assertThat(secondTenant.establishmentId()).isNotEqualTo(data.establishmentId());
+        assertThat(establishment(secondTenant).getSlug()).isNotEqualTo(establishment(data).getSlug());
+        // Same phone as another tenant; only this tenant's own history counts.
+        assertThat(jdbc.queryForObject("select count(*) from booking_attempts where establishment_id=? and phone_normalized=?", Integer.class, secondTenant.establishmentId(), "17987654321")).isZero();
+        assertThat(confirm(secondTenant, "17987654321", "", 0)).isEqualTo(302);
+    }
+
+    @Test
+    void concurrentRequestsCannotExceedPendingCapacity() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        jdbc.update("update establishment_settings set protected_booking_enabled=true, pending_minutes_per_professional_day=60 where establishment_id=?",
+                data.establishmentId());
+        var barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> first = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return confirm(data, "17987654321", "", 0);
+            });
+            Future<Integer> second = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return confirm(data, "17987654322", "", 1);
+            });
+            assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(302, 400);
+            assertThat(attempts(data)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select count(*) from appointments where establishment_id=?",
+                    Integer.class, data.establishmentId())).isOne();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Autowired
+    private EstablishmentSettingsService settingsService;
+
+    private void configure(BookingData data, boolean enabled, Integer minutes) {
+        settingsService.update(establishment(data),
+                new EstablishmentSettingsForm(false, 5, 3, 3, 10, 2, 3, 24, 120, true, enabled, minutes));
+    }
+
+    private long pendingId(BookingData data) {
+        return jdbc.queryForObject("select id from appointments where establishment_id=? and status='PENDING_APPROVAL'",
+                Long.class, data.establishmentId());
+    }
+
+    @Test
+    void togglingPreservesBookingsAndKnownPhoneRequiresApprovalOnlyWhenProtected() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        assertThat(settingsService.forEstablishment(establishment(data)).isProtectedBookingEnabled()).isFalse();
+        configure(data, false, null);
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
+        configure(data, true, 60);
+        assertThat(confirm(data, "17987654321", "", 1)).isEqualTo(302);
+        long pending = pendingId(data);
+        configure(data, false, 60);
+        assertThat(confirm(data, "17987654321", "", 2)).isEqualTo(302);
+        assertThat(status(pending)).isEqualTo("PENDING_APPROVAL");
+        assertThat(jdbc.queryForObject("select count(*) from appointments where establishment_id=? and status='CONFIRMED'",
+                Integer.class, data.establishmentId())).isEqualTo(2);
+    }
+
+    @Test
+    void storedIntervalsSurviveCatalogChangesAndDuplicates() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        configure(data, true, 90);
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(400);
+        jdbc.update("update service_items set duration_minutes=30 where id=?", data.serviceId());
+        assertThat(confirm(data, "17987654322", "", 1)).isEqualTo(302);
+        assertThat(confirm(data, "17987654323", "", 2)).isEqualTo(400);
+        assertThat(blockingCount(data, NINE, NINE.plusHours(4))).isEqualTo(2);
+    }
+
+    @Test
+    void releaseOnApprovalRejectionAndExpiryAfterRollback() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        configure(data, true, 60);
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
+        appointmentService.approve(pendingId(data), data.establishmentId());
+        assertThat(confirm(data, "17987654322", "", 1)).isEqualTo(302);
+        appointmentService.reject(pendingId(data), data.establishmentId());
+        assertThat(confirm(data, "17987654323", "", 2)).isEqualTo(302);
+        long old = pendingId(data);
+        jdbc.update("update appointments set created_at=? where id=?", LocalDateTime.now(clock).minusMinutes(6), old);
+        assertThat(confirm(data, "17987654324", "", 0)).isEqualTo(400);
+        assertThat(status(old)).isEqualTo("PENDING_APPROVAL");
+        assertThat(confirm(data, "17987654324", "", 3)).isEqualTo(302);
+        assertThat(status(old)).isEqualTo("EXPIRED");
+    }
+
+    @Test
+    void onlyIntersectionWithLocalDayCountsAtExactExpiryBoundary() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        configure(data, true, 90);
+        var midnight = NINE.toLocalDate().atStartOfDay();
+        insertAppointment(data, AppointmentStatus.PENDING_APPROVAL, midnight.minusMinutes(30),
+                midnight.plusMinutes(30), LocalDateTime.now(clock).minusMinutes(5));
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
+        jdbc.update("update service_items set duration_minutes=15 where id=?", data.serviceId());
+        assertThat(confirm(data, "17987654322", "", 1)).isEqualTo(400);
+    }
+
     private BookingData bookingData() {
         int suffix = SEQUENCE.incrementAndGet();
         long requestedEstablishmentId = 10_000L + suffix;

@@ -1,5 +1,6 @@
 package br.com.agendafacilpro.service;
 
+import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -169,6 +170,17 @@ public class AppointmentService {
         validateSubmittedSlot(est.getId(), professional, serviceItem, start, end);
         if (appointments.countFutureByPhone(est.getId(), decision.normalizedPhone(), AppointmentRules.blockingStatuses(), LocalDateTime.now(clock)) >= settings.getMaxFutureAppointmentsPerPhone()) {
             throw new InvalidRequestException("Para marcar um novo horário, fale com o estabelecimento.");
+        }
+
+        // expireLocked already flushed expired rows under this same lock. Valid slots fit one local day.
+        if (settings.isProtectedBookingEnabled()) {
+            long remaining = (long) settings.getPendingMinutesPerProfessionalDay() - serviceItem.getDurationMinutes();
+            BigDecimal occupied = appointments.pendingSeconds(est.getId(), professional.getId(),
+                    date.atStartOfDay(), date.plusDays(1).atStartOfDay());
+            if (occupied.compareTo(BigDecimal.valueOf(remaining * 60)) > 0) {
+                throw new InvalidRequestException("Não foi possível reservar com este profissional neste dia. "
+                        + "Escolha outra data ou fale com o estabelecimento pelo WhatsApp.");
+            }
         }
 
         Optional<Customer> existing = customers.findByEstablishmentIdAndPhoneNormalized(est.getId(), decision.normalizedPhone());
@@ -602,7 +614,8 @@ public class AppointmentService {
     }
 
     private boolean requiresApproval(boolean isNew, Customer customer, ServiceItem serviceItem, EstablishmentSettings settings) {
-        return (isNew && settings.isNewClientRequiresApproval())
+        return settings.isProtectedBookingEnabled()
+                || (isNew && settings.isNewClientRequiresApproval())
                 || customer.getNoShowCount() >= settings.getNoShowCountForManualApproval()
                 || serviceItem.getDurationMinutes() > settings.getLongServiceManualApprovalMinutes();
     }
