@@ -18,6 +18,12 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.mock.web.MockHttpSession;
+import jakarta.servlet.Filter;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
@@ -384,6 +390,100 @@ class AppointmentOverlapPostgresIntegrationTest {
     private int activeBlocks(BookingData data) {
         return jdbc.queryForObject("select count(*) from time_blocks where establishment_id = ? and active",
                 Integer.class, data.establishmentId());
+    }
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private int confirm(BookingData data, String phone, String website, int offset) throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        var page = mvc.perform(MockMvcRequestBuilders.get("/login")).andReturn();
+        var csrf = (CsrfToken) page.getRequest().getAttribute("_csrf");
+        String token = csrf.getToken();
+        return mvc.perform(MockMvcRequestBuilders.post("/agenda/{slug}/confirmar", establishment(data).getSlug())
+                .session((MockHttpSession) page.getRequest().getSession())
+                .param(csrf.getParameterName(), token)
+                .param("serviceId", "" + data.serviceId()).param("professionalId", "" + data.professionalId())
+                .param("date", NINE.toLocalDate().toString()).param("time", NINE.plusHours(offset).toLocalTime().toString())
+                .param("customerName", "Cliente Teste").param("customerPhone", phone).param("website", website))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private int attempts(BookingData data) {
+        return jdbc.queryForObject("select count(*) from booking_attempts where establishment_id=?", Integer.class, data.establishmentId());
+    }
+
+    @Test
+    void publicAttemptAccounting() throws Exception {
+        var a = bookingData();
+        enableBooking(a);
+        assertThat(confirm(a, "17987654321", "teste", 0)).isEqualTo(400);
+        assertThat(attempts(a)).isOne();
+        assertThat(confirm(a, "17987654321", "", 0)).isEqualTo(302);
+        assertThat(jdbc.queryForObject("select status from appointments where establishment_id=?", String.class,a.establishmentId())).isEqualTo("PENDING_APPROVAL");
+        assertThat(confirm(a, "17987654321", "", 0)).isEqualTo(400);
+        assertThat(attempts(a)).isEqualTo(3);
+    }
+
+    @Test
+    void limitsAndIsolation() throws Exception {
+        var a = bookingData();
+        var b = bookingData();
+        enableBooking(a);
+        enableBooking(b);
+        jdbc.update("update establishment_settings set max_attempts_per_phone_hour=1,max_attempts_per_ip_hour=3 where establishment_id=?", a.establishmentId());
+        assertThat(confirm(a, "17987654321", "", 0)).isEqualTo(302);
+        assertThat(confirm(a, "17987654321", "", 1)).isEqualTo(400);
+        assertThat(confirm(a, "17987654322", "", 1)).isEqualTo(302);
+        assertThat(confirm(a, "17987654323", "", 2)).isEqualTo(400);
+        assertThat(confirm(b, "17987654321", "", 0)).isEqualTo(302);
+        jdbc.update("update booking_attempts set created_at=current_timestamp - interval '61 minutes' where establishment_id=?", a.establishmentId());
+        assertThat(confirm(a, "17987654321", "", 2)).isEqualTo(302);
+    }
+
+    @Test
+    void concurrentAttemptsShareOnePhoneQuota() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        jdbc.update("update establishment_settings set max_attempts_per_phone_hour=1 where establishment_id=?",
+                data.establishmentId());
+        var barrier = new CyclicBarrier(2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> first = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return confirm(data, "17987654321", "", 0);
+            });
+            Future<Integer> second = pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return confirm(data, "17987654321", "", 1);
+            });
+            assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(302, 400);
+            assertThat(attempts(data)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("select count(*) from appointments where establishment_id=?",
+                    Integer.class, data.establishmentId())).isOne();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void expiredPendingReleasesFutureQuotaButRejectionStillCounts() throws Exception {
+        var data = bookingData();
+        enableBooking(data);
+        jdbc.update("update establishment_settings set max_future_appointments_per_phone=1 where establishment_id=?",
+                data.establishmentId());
+        assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(302);
+        assertThat(confirm(data, "17987654321", "", 1)).isEqualTo(400);
+        assertThat(attempts(data)).isEqualTo(2);
+        jdbc.update("update appointments set created_at=? where establishment_id=?",
+                LocalDateTime.now(clock).minusMinutes(6), data.establishmentId());
+        assertThat(confirm(data, "17987654321", "", 1)).isEqualTo(302);
+        assertThat(jdbc.queryForObject("select count(*) from appointments where establishment_id=? and status='EXPIRED'",
+                Integer.class, data.establishmentId())).isOne();
+        assertThat(attempts(data)).isEqualTo(3);
     }
 
     private BookingData bookingData() {

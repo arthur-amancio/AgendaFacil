@@ -76,10 +76,9 @@ Ações críticas do painel continuam por POST e protegidas por CSRF. A criaçã
 
 ## Antifraude por telefone/IP
 
-`BookingGuardService` registra tentativas de reserva por estabelecimento, telefone normalizado e IP. A regra atual bloqueia temporariamente:
+A confirmação pública registra cada decisão de `BookingGuardService` em transação própria sob lock do estabelecimento. Por padrão, a próxima tentativa é recusada após 3 tentativas por telefone ou 10 por IP na última hora. Os valores são configuráveis por estabelecimento. Recusas também entram na janela e podem prolongar o bloqueio. A reserva readquire o lock e revalida a disponibilidade em outra transação. Se a reserva falhar, inclusive por falha técnica posterior, a tentativa permanece. Erros anteriores à chamada do guard não entram na contagem.
 
-- 3 ou mais tentativas para o mesmo telefone em 30 minutos;
-- 10 ou mais tentativas para o mesmo IP em 30 minutos.
+No [staging Render](DEPLOYMENT-RENDER.md), o IP é compartilhado. A cota pode atingir clientes legítimos da mesma loja. Antes de promover a mudança, avaliar o impacto e definir retenção para telefone e IP em `booking_attempts`. A janela de contagem não apaga os registros.
 
 ## Honeypot
 
