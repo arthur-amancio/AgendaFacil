@@ -137,8 +137,16 @@ class PresentationTemplatesTest {
         model.addAttribute("dashboard", new DashboardService.Data(
                 List.of(new DashboardService.Metric("Agendamentos hoje", 0, "Atendimentos do dia")),
                 List.of(), List.of(), List.of(), List.of(), List.of()));
+        var gridAppointment = new br.com.agendafacilpro.domain.Appointment();
+        gridAppointment.setId(88L);
+        gridAppointment.setAttendeeName("Cliente da grade");
+        gridAppointment.setServiceItem(service);
+        gridAppointment.setProfessional(professional);
+        gridAppointment.setStartAt(DATE.atTime(9, 0));
+        gridAppointment.setEndAt(DATE.atTime(9, 30));
+        gridAppointment.setStatus(AppointmentStatus.CONFIRMED);
         model.addAttribute("calendarWeek", CalendarWeekView.from(List.of(
-                new DashboardService.Day(DATE, "Seg", List.of()))));
+                new DashboardService.Day(DATE, "Seg", List.of(gridAppointment)))));
         model.addAttribute("reports", new DashboardService.Reports(List.of(), List.of()));
         model.addAttribute("filter", new DashboardService.Filter(DATE, DATE.plusDays(6), null, null));
         model.addAttribute("statuses", br.com.agendafacilpro.domain.AppointmentStatus.values());
