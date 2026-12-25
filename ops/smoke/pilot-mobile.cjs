@@ -20,8 +20,8 @@ assert.equal(email, 'admin@demo.local', 'Use only the seeded demo admin');
 const suffix = String(Date.now()).slice(-7);
 const contact = '1198' + suffix;
 const originalName = 'Teste Inicial ' + suffix;
-const publicName = 'Teste Público ' + suffix;
-const manualName = 'Teste Balcão ' + suffix;
+const publicName = 'Cliente de demonstração com sobrenome extenso ' + suffix;
+const manualName = 'Atendimento no balcão com nome comprido ' + suffix;
 
 function nextDate(iso, days) {
     const date = new Date(iso + 'T12:00:00Z');
@@ -235,6 +235,13 @@ async function run() {
         assert.equal(await page.locator('.calendar-column').count(), 7);
         assert.equal(await page.locator('.calendar-event').filter({ hasText: publicName }).count(), 1);
         assert.equal(await page.locator('.calendar-event').filter({ hasText: manualName }).count(), 1);
+        assert.equal(await page.locator('.calendar-event.badge').count(), 0, 'Event cards must not inherit badge layout');
+        for (const event of await page.locator('.calendar-event').all()) {
+            const textFits = await event.evaluate((card) =>
+                [...card.querySelectorAll('.calendar-event-name, small')].every((node) =>
+                    node.scrollWidth <= node.clientWidth + 1 && getComputedStyle(node).whiteSpace !== 'nowrap'));
+            assert.equal(textFits, true, 'Event names and services must wrap inside the card');
+        }
         assert.equal(new URL(page.url()).searchParams.get('endDate'), nextDate(chosenDate, 2));
         const secondDayHref = await page.locator('.calendar-day').nth(2).getAttribute('href');
         await page.goto(new URL(secondDayHref, base).href);
