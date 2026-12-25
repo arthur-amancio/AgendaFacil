@@ -21,6 +21,6 @@ public record ServiceForm(
         BigDecimal price,
         @Size(max = 500, message = "A descrição está muito longa.")
         String description,
-        boolean active
+        Boolean active
 ) {
 }
