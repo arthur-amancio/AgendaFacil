@@ -61,6 +61,12 @@ public class DashboardService {
 
     @Transactional
     public Data data(Long est, Filter filter) {
+        LocalDate weekStart = filter.startDate() == null ? LocalDate.now(clock) : filter.startDate();
+        return data(est, filter, weekStart);
+    }
+
+    @Transactional
+    public Data data(Long est, Filter filter, LocalDate weekStart) {
         appointmentService.expire(est);
         LocalDate today = LocalDate.now(clock);
         LocalDateTime start = today.atStartOfDay();
@@ -88,7 +94,7 @@ public class DashboardService {
         return new Data(
                 metrics,
                 appointments.findByEstablishmentIdAndStatusOrderByStartAtAsc(est, AppointmentStatus.PENDING_APPROVAL),
-                week(est, filterStart, filter.professionalId()),
+                week(est, weekStart, filter.professionalId()),
                 appointments.findByEstablishmentIdAndStartAtBetweenOrderByStartAtAsc(est, start, end),
                 agenda,
                 appointments.findTop20ByEstablishmentIdAndStatusInOrderByStartAtDesc(est, List.of(AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW, AppointmentStatus.COMPLETED, AppointmentStatus.EXPIRED))
