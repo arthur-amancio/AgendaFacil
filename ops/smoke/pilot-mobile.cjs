@@ -158,6 +158,8 @@ async function run() {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
             await noOverflow(page, 'panel dashboard at ' + width + 'px');
         }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(new URL('/panel', base).href);
 
         const dayForm = page.locator('.daily-date-form');
         await dayForm.locator('[name=date]').fill(chosenDate);
