@@ -26,7 +26,7 @@
   <section class="card booking-main-card review-card" aria-labelledby="review-title">
     <span class="eyebrow">Etapa 6 de 6</span>
     <h1 id="review-title">Está tudo certo?</h1>
-    <p class="muted">Confira o horário e seus dados. O pedido só será enviado depois da confirmação.</p>
+    <p class="muted">Confira o horário e seus dados. Não é preciso criar uma conta.</p>
 
     <div class="booking-summary inline review" aria-label="Dados para confirmação">
       <div class="summary-heading">
@@ -46,8 +46,8 @@
     </div>
 
     <div class="confirmation-note" role="status">
-      <strong>Ao confirmar, o estabelecimento receberá sua solicitação.</strong>
-      <span>O status final aparecerá na próxima tela.</span>
+      <strong>Seu pedido ainda não foi enviado.</strong>
+      <span>Ao confirmar, você verá o status e o próximo passo na tela seguinte.</span>
     </div>
 
     <form th:action="@{/agenda/{slug}/confirmar(slug=${establishment.slug})}" method="post" class="form">
