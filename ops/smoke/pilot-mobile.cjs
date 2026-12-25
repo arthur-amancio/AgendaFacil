@@ -257,9 +257,12 @@ async function run() {
         await page.setViewportSize({ width: 390, height: 844 });
         const nextWeekHref = await page.getByRole('link', { name: 'Próxima semana' }).getAttribute('href');
         await page.goto(new URL(nextWeekHref, base).href);
-        assert.equal(new URL(page.url()).searchParams.get('startDate'), nextDate(chosenDate, 7));
+        assert.equal(new URL(page.url()).searchParams.get('calendarStart'), nextDate(chosenDate, 7));
+        assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
+        assert.equal(new URL(page.url()).searchParams.get('endDate'), nextDate(chosenDate, 2));
         const previousWeekHref = await page.getByRole('link', { name: 'Semana anterior' }).getAttribute('href');
         await page.goto(new URL(previousWeekHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('calendarStart'), chosenDate);
         assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
         const weekEvent = page.locator('.calendar-event').filter({ hasText: publicName }).first();
         await clickNav(page, weekEvent, /\/panel\/appointments\/\d+/);
