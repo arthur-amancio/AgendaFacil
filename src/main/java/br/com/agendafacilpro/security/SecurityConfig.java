@@ -38,7 +38,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain security(HttpSecurity http, LoginBlockFilter loginBlockFilter, LoginFailureHandler failureHandler, LoginSuccessHandler successHandler) throws Exception {
         http.authorizeHttpRequests(a -> a
-                .requestMatchers("/", "/login", "/agenda/**", "/css/**", "/js/**", "/error", "/favicon.ico").permitAll()
+                .requestMatchers("/", "/login", "/agenda/**", "/css/**", "/js/**", "/img/barbearia-fundo.webp", "/error", "/favicon.ico").permitAll()
                 .requestMatchers("/panel/**").authenticated()
                 .anyRequest().authenticated())
                 .headers(headers -> headers
