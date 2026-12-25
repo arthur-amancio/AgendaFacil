@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.mock.web.MockHttpSession;
@@ -470,7 +469,7 @@ class AppointmentOverlapPostgresIntegrationTest {
         enableBooking(secondTenant);
         jdbc.update("update establishment_settings set protected_booking_enabled=true,pending_minutes_per_professional_day=600,attempt_budget_enabled=true,session_limit=1,tenant_limit=5,budget_minutes=60,max_attempts_per_ip_hour=1 where establishment_id in (?,?)",
                 firstTenant.establishmentId(), secondTenant.establishmentId());
-        ReflectionTestUtils.setField(appointmentService, "bookingIpMode", "UNKNOWN");
+        appointmentService.configureBookingIpMode("UNKNOWN");
         try {
             // MockMvc uses the same loopback address for both independent browser sessions.
             assertThat(confirm(firstTenant, "17987654321", "", 0, "198.51.100.9")).isEqualTo(302);
@@ -493,7 +492,7 @@ class AppointmentOverlapPostgresIntegrationTest {
             // Another tenant can use the same phone and loopback without inheriting this tenant's history.
             assertThat(confirm(secondTenant, "17987654323", "", 0)).isEqualTo(302);
         } finally {
-            ReflectionTestUtils.setField(appointmentService, "bookingIpMode", "LEGACY_REMOTE_ADDR");
+            appointmentService.configureBookingIpMode("LEGACY_REMOTE_ADDR");
         }
     }
 
@@ -501,14 +500,14 @@ class AppointmentOverlapPostgresIntegrationTest {
     void unknownIpFailsClosedWhenCompensatingProtectionsAreNotEnabled() throws Exception {
         var data = bookingData();
         enableBooking(data);
-        ReflectionTestUtils.setField(appointmentService, "bookingIpMode", "UNKNOWN");
+        appointmentService.configureBookingIpMode("UNKNOWN");
         try {
             assertThat(confirm(data, "17987654321", "", 0)).isEqualTo(400);
             assertThat(attempts(data)).isZero();
             assertThat(jdbc.queryForObject("select count(*) from appointments where establishment_id=?", Integer.class,
                     data.establishmentId())).isZero();
         } finally {
-            ReflectionTestUtils.setField(appointmentService, "bookingIpMode", "LEGACY_REMOTE_ADDR");
+            appointmentService.configureBookingIpMode("LEGACY_REMOTE_ADDR");
         }
     }
 
@@ -753,6 +752,22 @@ class AppointmentOverlapPostgresIntegrationTest {
 
     @Test
     void secondPostFinishesCommittedAdmissionBeforeFirstResumes() throws Exception {
+        raceSubmission(false);
+    }
+
+    @Test
+    void unknownIpRechecksInterruptedAdmissionAndAllowsCompletedReceipt() throws Exception {
+        assertThatThrownBy(() -> appointmentService.configureBookingIpMode("UNKNOWN "))
+                .hasMessageContaining("APP_BOOKING_IP_MODE");
+        appointmentService.configureBookingIpMode("UNKNOWN");
+        try {
+            raceSubmission(true);
+        } finally {
+            appointmentService.configureBookingIpMode("LEGACY_REMOTE_ADDR");
+        }
+    }
+
+    private void raceSubmission(boolean changePolicy) throws Exception {
         var data = bookingData();
         enableBooking(data);
         budget(data, 1, 1);
@@ -780,14 +795,30 @@ class AppointmentOverlapPostgresIntegrationTest {
         try {
             var first = pool.submit(() -> {
                 original.set(true);
-                return submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getRedirectedUrl();
+                return submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse();
             });
             assertThat(paused.await(15, TimeUnit.SECONDS)).isTrue();
             assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isZero();
+            if (changePolicy) {
+                jdbc.update("update establishment_settings set attempt_budget_enabled=false where establishment_id=?", data.establishmentId());
+                resume.countDown();
+                assertThat(first.get(15, TimeUnit.SECONDS).getStatus()).isEqualTo(400);
+                assertThat(submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+                jdbc.update("update establishment_settings set attempt_budget_enabled=true, protected_booking_enabled=false where establishment_id=?", data.establishmentId());
+                assertThat(submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getStatus()).isEqualTo(400);
+                assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isZero();
+                budget(data, 1, 1);
+            }
             var second = submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse();
             resume.countDown();
             assertThat(second.getStatus()).isEqualTo(302);
-            assertThat(first.get(15, TimeUnit.SECONDS)).isEqualTo(second.getRedirectedUrl());
+            if (changePolicy) {
+                jdbc.update("update establishment_settings set attempt_budget_enabled=false, protected_booking_enabled=false where establishment_id=?", data.establishmentId());
+                assertThat(submit(client, data, "confirmar", nonce, "Cliente Teste").getResponse().getRedirectedUrl())
+                        .isEqualTo(second.getRedirectedUrl());
+            } else {
+                assertThat(first.get(15, TimeUnit.SECONDS).getRedirectedUrl()).isEqualTo(second.getRedirectedUrl());
+            }
             assertThat(spent(data)).isOne();
             assertThat(attempts(data)).isOne();
             assertThat(blockingCount(data, NINE, NINE.plusHours(1))).isOne();

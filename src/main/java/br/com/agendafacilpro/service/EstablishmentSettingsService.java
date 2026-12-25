@@ -22,6 +22,11 @@ public class EstablishmentSettingsService {
                 .orElseGet(() -> settingsRepo.save(EstablishmentSettings.defaultsFor(establishment)));
     }
 
+    // Called after the schedule lock. Hold the policy through the booking commit.
+    EstablishmentSettings lockForBooking(Long establishmentId) {
+        return settingsRepo.lockForBooking(establishmentId).orElse(null);
+    }
+
     @Transactional(readOnly = true)
     public EstablishmentSettings forEstablishmentId(Long establishmentId) {
         return settingsRepo.findByEstablishmentId(establishmentId)

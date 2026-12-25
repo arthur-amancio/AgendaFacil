@@ -17,8 +17,10 @@ class RuntimeEnvironmentValidatorTest {
 
     @Test
     void rejectsUnrecognizedIpModeAtStartup() {
-        assertThatThrownBy(() -> RuntimeEnvironmentValidator.validate(new MockEnvironment()
-                .withProperty("app.booking-ip-mode", "FORWARDED_HEADER")))
+        for (String value : new String[]{"UNKNOWN ", " UNKNOWN", " ", "", "FORWARDED_HEADER"}) {
+            assertThatThrownBy(() -> RuntimeEnvironmentValidator.validate(new MockEnvironment()
+                .withProperty("app.booking-ip-mode", value)))
                 .hasMessageContaining("LEGACY_REMOTE_ADDR ou UNKNOWN");
+        }
     }
 }
