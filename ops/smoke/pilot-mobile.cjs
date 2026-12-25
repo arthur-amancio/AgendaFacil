@@ -226,12 +226,28 @@ async function run() {
         phase = 'weekly calendar navigation';
         const weekUrl = new URL('/panel/agenda', base);
         weekUrl.searchParams.set('startDate', chosenDate);
+        weekUrl.searchParams.set('endDate', nextDate(chosenDate, 2));
+        weekUrl.searchParams.set('calendarStart', chosenDate);
+        weekUrl.searchParams.set('selectedDate', chosenDate);
         weekUrl.searchParams.set('professionalId', professionalId);
         await page.goto(weekUrl.href);
         assert.equal(new URL(page.url()).searchParams.get('startDate'), chosenDate);
         assert.equal(await page.locator('.calendar-column').count(), 7);
         assert.equal(await page.locator('.calendar-event').filter({ hasText: publicName }).count(), 1);
         assert.equal(await page.locator('.calendar-event').filter({ hasText: manualName }).count(), 1);
+        assert.equal(new URL(page.url()).searchParams.get('endDate'), nextDate(chosenDate, 2));
+        const secondDayHref = await page.locator('.calendar-day').nth(2).getAttribute('href');
+        await page.goto(new URL(secondDayHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('calendarStart'), chosenDate);
+        assert.equal(new URL(page.url()).searchParams.get('selectedDate'), nextDate(chosenDate, 2));
+        assert.equal(new URL(page.url()).searchParams.get('endDate'), nextDate(chosenDate, 2));
+        assert.equal(await page.locator('.calendar-column.is-selected').count(), 1);
+        assert.match(await page.getByRole('link', { name: 'Novo agendamento', exact: true }).getAttribute('href'), new RegExp('date=' + nextDate(chosenDate, 2)));
+        assert.match(await page.getByRole('link', { name: 'Copiar horários', exact: true }).getAttribute('href'), new RegExp('date=' + nextDate(chosenDate, 2)));
+        assert.match(await page.getByRole('link', { name: 'Bloquear horário', exact: true }).getAttribute('href'), new RegExp('date=' + nextDate(chosenDate, 2)));
+        const selectedDayHref = await page.locator('.calendar-day').first().getAttribute('href');
+        await page.goto(new URL(selectedDayHref, base).href);
+        assert.equal(new URL(page.url()).searchParams.get('selectedDate'), chosenDate);
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
             await noOverflow(page, 'weekly calendar at ' + width + 'px');
