@@ -242,8 +242,8 @@ async function run() {
         await clickNav(page, nextDayLink, /\/panel\?date=.*#daily-agenda$/);
         assert.equal(new URL(page.url()).searchParams.get('date'), nextDate(chosenDate, 1));
         assert.equal(new URL(page.url()).hash, '#daily-agenda', 'Day navigation keeps the agenda anchor');
-        assert.ok(await page.locator('#daily-agenda').evaluate((agenda) => agenda.getBoundingClientRect().top < 120),
-            'Day navigation lands at the agenda instead of the page top');
+        assert.equal(await page.locator('#daily-agenda').evaluate((agenda) => document.activeElement === agenda), true,
+            'Day navigation moves focus to the agenda target');
         await page.goto(new URL('/panel?date=' + chosenDate, base).href);
         await clickNav(page, booking, /\/panel\/appointments\/\d+/);
         assert.match(await page.getByRole('heading', { level: 1 }).innerText(), /Teste Público/);
