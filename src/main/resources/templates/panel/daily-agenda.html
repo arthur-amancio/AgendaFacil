@@ -26,11 +26,11 @@
     <div th:replace="~{panel/fragments :: flash}"></div>
     <section class="admin-card daily-agenda-card" id="daily-agenda" tabindex="-1" aria-labelledby="daily-agenda-title">
       <nav class="daily-navigation" aria-label="Escolher dia da agenda">
-        <a class="btn secondary" th:href="@{/panel(date=${previousDate})}#daily-agenda">Dia anterior</a>
-        <a class="btn secondary" th:href="@{/panel}#daily-agenda">Hoje</a>
-        <a class="btn secondary" th:href="@{/panel(date=${nextDate})}#daily-agenda">Próximo dia</a>
+        <a class="btn secondary" th:href="@{|/panel?date=${previousDate}#daily-agenda|}">Dia anterior</a>
+        <a class="btn secondary" th:href="@{|/panel#daily-agenda|}">Hoje</a>
+        <a class="btn secondary" th:href="@{|/panel?date=${nextDate}#daily-agenda|}">Próximo dia</a>
       </nav>
-      <form class="filter-form daily-date-form" th:action="@{/panel#daily-agenda}" method="get">
+      <form class="filter-form daily-date-form" th:action="@{|/panel#daily-agenda|}" method="get">
         <label>Ir para a data <input name="date" type="date" th:value="${selectedDate}" required></label>
         <button class="btn secondary" type="submit">Ver dia</button>
       </form>
