@@ -52,10 +52,12 @@
  .calendar-event { padding:.75rem; }
  .calendar-empty { margin:.75rem; }
 }
-.calendar-filter-details > summary { display:none; }
-.calendar-filter-details:not([open]) > :not(summary) { display:block; }
+.calendar-filter-details > summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:600; }
+.calendar-filter-details[open] > summary { margin-bottom:.75rem; }
 @media(max-width:700px) {
- .calendar-filter-details > summary { display:flex; }
  .calendar-filter-details:not([open]) > :not(summary) { display:none; }
+}
+@media(max-width:360px) {
+ .calendar-navigation .btn span { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { .calendar-event { transition:none; } .calendar-event:active { transform:none; } }
