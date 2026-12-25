@@ -51,5 +51,6 @@ curl -fsS --max-time 2 "$base_url/agenda/agenda-demo" >/dev/null
 export SMOKE_BASE_URL="$base_url"
 export SMOKE_USER_EMAIL=admin@demo.local
 export SMOKE_USER_PASSWORD=admin123
+node --check ops/smoke/pilot-calendar-grid.cjs
 node ops/smoke/pilot-mobile.cjs
 node ops/smoke/pilot-calendar-grid.cjs
