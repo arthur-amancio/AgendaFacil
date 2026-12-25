@@ -44,7 +44,7 @@ async function slotsFor(page, slotsUrl, date) {
     return page.locator('a.slot.available').evaluateAll((links) => links.map((link) => {
         const start = new URL(link.href).searchParams.get('time').slice(0, 5);
         const endText = link.querySelector('span').textContent;
-        const end = endText.match(/\\d{2}:\\d{2}/)[0];
+        const end = endText.match(/\d{2}:\d{2}/)[0];
         return { start, end };
     }));
 }
@@ -72,16 +72,16 @@ async function run() {
         await page.locator('[name=email]').fill(email);
         await page.locator('[name=password]').fill(password);
         await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-        await page.waitForURL(/\\/panel(?:\\?|$)/);
+        await page.waitForURL(/\/panel(?:\?|$)/);
 
         await page.goto(new URL('/agenda/agenda-demo', base).href);
         const service = page.locator('.service-choice').filter({ hasText: 'Atendimento Rápido' });
         assert.equal(await service.count(), 1, 'Demo must expose the quick service');
-        const serviceId = new URL(await service.getAttribute('href'), base).pathname.match(/servicos\\/(\\d+)/)[1];
+        const serviceId = new URL(await service.getAttribute('href'), base).pathname.match(/servicos\/(\d+)/)[1];
         await service.click();
-        await page.waitForURL(/\\/horarios(?:\\?|$)/);
+        await page.waitForURL(/\/horarios(?:\?|$)/);
         const slotsUrl = page.url();
-        const professionalId = new URL(slotsUrl).pathname.match(/profissionais\\/(\\d+)/)[1];
+        const professionalId = new URL(slotsUrl).pathname.match(/profissionais\/(\d+)/)[1];
         const firstDate = await page.locator('#booking-date').inputValue();
 
         // Find a future seven-day window with enough real manual-booking starts.
@@ -116,7 +116,7 @@ async function run() {
                 await form.locator('[name=date]').fill(date);
                 await form.locator('[name=time]').fill(time.start);
                 await form.getByRole('button', { name: 'Confirmar agendamento' }).click();
-                await page.waitForURL(new RegExp('\\/panel\\?date=' + date));
+                await page.waitForURL(new RegExp('/panel\\?date=' + date));
                 assert.equal(new URL(page.url()).searchParams.get('date'), date);
             }
         }
