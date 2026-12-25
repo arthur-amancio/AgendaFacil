@@ -205,13 +205,13 @@ async function run() {
         assert.equal(await page.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
             'Keyboard can open secondary navigation');
         await page.keyboard.press('Enter');
-        await context.setJavaScriptEnabled(false);
+        await page.setJavaScriptEnabled(false);
         await page.reload();
         await menuSummary.focus();
         await page.keyboard.press('Enter');
         assert.equal(await page.getByRole('link', { name: 'Clientes', exact: true }).isVisible(), true,
             'Native disclosure stays keyboard-accessible with JavaScript disabled');
-        await context.setJavaScriptEnabled(true);
+        await page.setJavaScriptEnabled(true);
         await page.reload();
         for (const width of [320, 390]) {
             await page.setViewportSize({ width, height: 844 });
