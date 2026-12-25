@@ -86,18 +86,18 @@ async function run() {
 
         // Find a future seven-day window with enough real manual-booking starts.
         // Keep the fixture on the disposable database and use the service's actual slots/durations.
+        const days = [];
+        for (let offset = 14; offset < 84; offset++) {
+            days.push(await slotsFor(page, slotsUrl, nextDate(firstDate, offset)));
+        }
         let calendarStart;
-        let selectedTimes;
         let weekBookings;
-        for (let offset = 14; offset <= 70; offset++) {
-            const start = nextDate(firstDate, offset);
-            const days = [];
-            for (let day = 0; day < 7; day++) days.push(await slotsFor(page, slotsUrl, nextDate(start, day)));
-            const firstDayTimes = nonOverlapping(days[0], 14);
-            if (!firstDayTimes || days.slice(1).some((items) => !nonOverlapping(items, 2))) continue;
-            calendarStart = start;
-            selectedTimes = firstDayTimes;
-            weekBookings = [firstDayTimes, ...days.slice(1).map((items) => nonOverlapping(items, 2))];
+        for (let index = 0; index <= days.length - 7; index++) {
+            const firstDayTimes = nonOverlapping(days[index], 14);
+            const nextDays = days.slice(index + 1, index + 7);
+            if (!firstDayTimes || nextDays.some((items) => !nonOverlapping(items, 2))) continue;
+            calendarStart = nextDate(firstDate, index + 14);
+            weekBookings = [firstDayTimes, ...nextDays.map((items) => nonOverlapping(items, 2))];
             break;
         }
         assert.ok(calendarStart, 'Demo calendar must have a future week with 14 starts on the first day and two on each other day');
