@@ -96,8 +96,9 @@ public class PanelController {
         LocalDate activeDate = selectedDate != null && !selectedDate.isBefore(weekStart) && !selectedDate.isAfter(weekEnd)
                 ? selectedDate : weekStart;
         DashboardService.Filter filter = filter(startDate, endDate, professionalId, status);
-        model.addAttribute("dashboard", dashboard.data(est, filter, weekStart));
-        model.addAttribute("calendarWeek", CalendarWeekView.from(dashboard.data(est, filter, weekStart).week()));
+        DashboardService.Data weeklyData = dashboard.data(est, filter, weekStart);
+        model.addAttribute("dashboard", weeklyData);
+        model.addAttribute("calendarWeek", CalendarWeekView.from(weeklyData.week()));
         model.addAttribute("professionals", professionals.findByEstablishmentIdOrderByActiveDescSortOrderAscNameAsc(est));
         model.addAttribute("statuses", AppointmentStatus.values());
         model.addAttribute("filter", filter);
