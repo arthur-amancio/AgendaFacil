@@ -67,8 +67,7 @@
               <td class="calendar-timegrid-cell" th:each="cell, dayStat : ${row.cells}">
                 <a class="calendar-grid-event" th:each="appt : ${cell.appointments}"
                    th:classappend="${appt.status.name() == 'PENDING_APPROVAL' ? ' is-pending' : ' is-confirmed'}"
-                   th:href="@{/panel/appointments/{id}(id=${appt.id},date=${calendarWeek.days[dayStat.index].date})}"
-                   th:aria-label="|${#temporals.format(appt.startAt, 'HH:mm')} até ${#temporals.format(appt.endAt, 'HH:mm')}, ${appt.displayAttendeeName}, ${appt.serviceItem.name}, ${@view.statusLabel(appt.status)}|">
+                   th:href="@{/panel/appointments/{id}(id=${appt.id},date=${calendarWeek.days[dayStat.index].date})}">
                   <time th:datetime="${appt.startAt}" th:text="|${#temporals.format(appt.startAt, 'HH:mm')}–${#temporals.format(appt.endAt, 'HH:mm')}|">09:00–09:30</time>
                   <strong class="calendar-grid-event-name" th:text="${appt.displayAttendeeName}">Pessoa atendida</strong>
                   <small th:text="${appt.serviceItem.name}">Serviço</small>
