@@ -65,12 +65,13 @@
             <span class="dashboard-today-arrow" aria-hidden="true">›</span>
           </a>
         </div>
+        <p class="dashboard-today-more" th:if="${#lists.size(dashboard.today) > 6}"
+           th:text="|Mostrando 6 de ${#lists.size(dashboard.today)} atendimentos|">Mostrando 6 de 8 atendimentos</p>
 
         <div class="dashboard-today-empty" th:if="${#lists.isEmpty(dashboard.today)}">
           <span class="dashboard-empty-mark" aria-hidden="true">—</span>
           <div>
-            <strong>Seu dia está livre</strong>
-            <p>Nenhum atendimento marcado para hoje.</p>
+            <strong>Nenhum atendimento marcado para hoje</strong>
           </div>
           <a class="btn primary" th:href="@{/panel/appointments/new(date=${todayDate})}">Adicionar atendimento</a>
         </div>
