@@ -11,9 +11,9 @@ Dois avaliadores independentes, sem contexto anterior do produto, interagiram ap
 | Jornada | Resultado | Interações e dificuldades | Facilidade | Clareza | Velocidade percebida | Geral |
 |---|---|---|---:|---:|---:|---:|
 | 1 — encontrar reserva no painel | Camila Ribeiro, 09:30, Confirmado, localizada sem ajuda | 8 interações incluindo login; zero caminhos errados. | 8 | 8 | 8 | 8 |
-| 2 — realizar inscrição no painel | Marina Teste, 09:00–09:30, Pendente, inscrita no painel no dia 15 | 16 interações, sendo 9 cliques, 3 rolagens, 2 teclas, 2 digitações; 2 hesitações. | 8 | 9 | 9 | 8,5 |
+| 2 — realizar inscrição no painel | Marina Teste, 25/12/2026, 09:00–09:30, Pendente, inscrita no painel; total do dia passou de 14 para 15 atendimentos | 16 interações, sendo 9 cliques, 3 rolagens, 2 teclas, 2 digitações; 2 hesitações. | 8 | 9 | 9 | 8,5 |
 
-A data do dia 15 registrada na jornada 2 é a anotação reportada para aquela tarefa; não se deve inferir um mês, ano ou relação com as 26 reservas iniciais a partir desse dado isolado. As notas são avaliações reportadas pelos agentes, em escala de 0 a 10, sem média populacional inferida.
+A reserva da jornada 2 acrescentou um atendimento à agenda de 25/12/2026, que passou de 14 para 15; o número 15 representa a contagem de atendimentos no mesmo dia, não uma data. As notas são avaliações reportadas pelos agentes, em escala de 0 a 10, sem média populacional inferida.
 
 ### Fricções identificadas
 
