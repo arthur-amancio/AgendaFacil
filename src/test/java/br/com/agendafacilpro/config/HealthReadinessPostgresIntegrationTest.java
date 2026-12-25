@@ -69,6 +69,30 @@ class HealthReadinessPostgresIntegrationTest {
     private ApplicationContext applicationContext;
 
     @Test
+    @Order(0)
+    void servesOnlyTheDecorativeBarberImageToAnonymousVisitors() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(uri(applicationPort, "/img/barbearia-fundo.webp"))
+                .timeout(Duration.ofSeconds(5))
+                .GET()
+                .build();
+        HttpResponse<byte[]> image = HTTP.send(request, HttpResponse.BodyHandlers.ofByteArray());
+
+        assertThat(image.statusCode()).isEqualTo(200);
+        assertThat(image.headers().firstValue("Content-Type")).contains("image/webp");
+        assertThat(image.headers().firstValue("Location")).isEmpty();
+        assertThat(image.body().length).isGreaterThan(12);
+        assertThat(new String(image.body(), 0, 4, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("RIFF");
+        assertThat(new String(image.body(), 8, 4, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("WEBP");
+
+        for (String path : List.of("/img/outra-imagem.webp", "/panel")) {
+            HttpResponse<String> protectedRoute = get(applicationPort, path);
+            assertThat(protectedRoute.statusCode()).isEqualTo(302);
+            assertThat(protectedRoute.headers().firstValue("Location")).hasValueSatisfying(
+                    location -> assertThat(location).endsWith("/login"));
+        }
+    }
+
+    @Test
     @Order(1)
     void exposesOnlyMinimalUnauthenticatedHealthOnTheInternalManagementServer() throws Exception {
         HttpResponse<String> overall = managementGet("/actuator/health");

@@ -76,12 +76,14 @@ public class PublicBookingController {
     @GetMapping("/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios")
     String slots(@PathVariable String slug, @PathVariable Long serviceId, @PathVariable Long professionalId, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, Model model) {
         Establishment e = catalog.establishment(slug);
-        LocalDate selected = date == null ? LocalDate.now(clock) : date;
+        LocalDate today = LocalDate.now(clock);
+        LocalDate selected = date == null ? today : date;
         List<AppointmentService.Slot> slots = appointments.slots(e.getId(), serviceId, professionalId, selected);
         model.addAttribute("establishment", e);
         model.addAttribute("service", catalog.service(serviceId, e.getId()));
         model.addAttribute("professional", catalog.professionalForService(professionalId, serviceId, e.getId()));
         model.addAttribute("canChooseDifferentProfessional", catalog.professionalsForService(e.getId(), serviceId).size() > 1);
+        model.addAttribute("todayDate", today);
         model.addAttribute("selectedDate", selected);
         model.addAttribute("slots", slots);
         model.addAttribute("closedDay", slots.isEmpty());

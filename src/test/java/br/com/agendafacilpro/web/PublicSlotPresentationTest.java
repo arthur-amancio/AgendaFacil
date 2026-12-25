@@ -41,6 +41,8 @@ class PublicSlotPresentationTest {
     private final MockServletContext servletContext = new MockServletContext();
     private StaticWebApplicationContext context;
     private ThymeleafViewResolver views;
+    private PublicBookingController controller;
+    private AppointmentService appointments;
 
     @BeforeEach
     void setUp() {
@@ -86,8 +88,12 @@ class PublicSlotPresentationTest {
         when(catalog.establishment("agenda-demo")).thenReturn(establishment);
         when(catalog.services(1L)).thenReturn(List.of(service));
         when(settingsService.forEstablishment(establishment)).thenReturn(settings);
-        var controller = new PublicBookingController(catalog, mock(AppointmentService.class), settingsService,
-                Clock.fixed(Instant.parse("2030-01-07T12:00:00Z"), ZoneId.of("America/Sao_Paulo")));
+        appointments = mock(AppointmentService.class);
+        when(catalog.service(2L, 1L)).thenReturn(service);
+        when(catalog.professionalForService(3L, 2L, 1L)).thenReturn(professional);
+        when(catalog.professionalsForService(1L, 2L)).thenReturn(List.of(professional));
+        controller = new PublicBookingController(catalog, appointments, settingsService,
+                Clock.fixed(Instant.parse("2030-01-08T02:59:00Z"), ZoneId.of("America/Sao_Paulo")));
         controller.establishment("agenda-demo", model);
 
         model.addAttribute("_csrf", new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "presentation-test-token"));
@@ -140,6 +146,36 @@ class PublicSlotPresentationTest {
         model.addAttribute("closedDay", true);
         assertThat(render("public/slots")).contains("Sem atendimento nesta data")
                 .doesNotContain("Nenhum horário livre nesta data", "Horários: Manhã", "Horários: Tarde", "Horários: Noite");
+    }
+
+    @Test
+    void serverTodayUsesBookingClockAcrossUtcMidnightAndSelectionIsIndependent() {
+        when(appointments.slots(1L, 2L, 3L, DATE)).thenReturn(List.of());
+        when(appointments.slots(1L, 2L, 3L, DATE.plusDays(10))).thenReturn(List.of());
+        assertThat(controller.slots("agenda-demo", 2L, 3L, null, model)).isEqualTo("public/slots");
+        assertThat(model.get("todayDate")).isEqualTo(DATE);
+        assertThat(model.get("selectedDate")).isEqualTo(DATE);
+        controller.slots("agenda-demo", 2L, 3L, DATE.plusDays(10), model);
+        assertThat(model.get("todayDate")).isEqualTo(DATE);
+        assertThat(model.get("selectedDate")).isEqualTo(DATE.plusDays(10));
+    }
+
+    @Test
+    void quickDatesUsePortugueseLabelsAndRealGetLinksWithSeparateTodayAndSelectedStates() throws Exception {
+        model.addAttribute("slots", List.of(slot(10, 0, true)));
+        model.addAttribute("selectedDate", DATE.plusDays(1));
+        model.addAttribute("slotSuggestions", List.of("Consulte outro horário"));
+        String html = render("public/slots");
+        assertThat(html).contains("segunda-feira, 07/01/2030, hoje", "terça-feira, 08/01/2030, selecionada",
+                "href=\"/agenda/agenda-demo/servicos/2/profissionais/3/horarios?date=2030-01-08#horarios-disponiveis\"",
+                "aria-current=\"date\"", "data-quick-date=\"2030-01-13\"",
+                "type=\"date\"", "id=\"booking-date-format\"",
+                "id=\"horarios-disponiveis\" tabindex=\"-1\"");
+        assertThat(html.split("data-quick-date=", -1)).hasSize(8);
+        assertThat(html.indexOf("id=\"horarios-disponiveis\"")).isLessThan(html.indexOf("Consulte outro horário"));
+        model.addAttribute("selectedDate", DATE.plusDays(11));
+        assertThat(render("public/slots")).contains("18/01/2030", "value=\"2030-01-18\"")
+                .doesNotContain("aria-current=\"date\"");
     }
 
     private AppointmentService.Slot slot(int hour, int minute, boolean available) {
