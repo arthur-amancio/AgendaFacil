@@ -208,7 +208,9 @@ public class AppointmentService {
                 return new BookingGuardService.Decision(false,
                         "Não foi possível enviar agora. Tente mais tarde ou fale com a loja pelo WhatsApp.", "");
             }
-            var decision = guard.check(est, phone, ip, honeypot, !unknownIp);
+            var decision = unknownIp
+                    ? guard.check(est, phone, ip, honeypot, false)
+                    : guard.check(est, phone, ip, honeypot);
             if (digest != null) appointments.claim(est.getId(), digest, decision.allowed());
             return decision;
         });
