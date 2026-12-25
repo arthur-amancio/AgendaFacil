@@ -11,7 +11,7 @@ cleanup() {
   local result=$?
   trap - EXIT
   if [[ "$result" -ne 0 && -s "$work_dir/app.log" ]]; then
-    tail -n 60 "$work_dir/app.log" >&2
+    tail -n 120 "$work_dir/app.log" >&2
   fi
   if [[ -n "$app_pid" ]]; then kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true; fi
   if [[ -n "$container_id" ]]; then docker stop --time 2 "$container_id" >/dev/null 2>&1 || true; fi
