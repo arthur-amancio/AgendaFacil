@@ -91,6 +91,48 @@ class PublicBookingControllerFlowTest {
     }
 
     @Test
+    void brazilianDateAcceptsLeapDayAndPreservesIsoRoute() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        var request = "/agenda/agenda-demo/servicos/2/profissionais/3/horarios";
+        mvc.perform(get(request).param("dateBr", "29/02/2032"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("selectedDate", LocalDate.of(2032, 2, 29)))
+                .andExpect(model().attribute("dateInput", "29/02/2032"));
+        assertThat(appointments.lastSlotsDate).isEqualTo(LocalDate.of(2032, 2, 29));
+        mvc.perform(get(request).param("date", "2032-02-29"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("selectedDate", LocalDate.of(2032, 2, 29)));
+    }
+
+    @Test
+    void brazilianDateRejectsInvalidDatesAndConflictingParametersWithoutQueryingSlots() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        var request = "/agenda/agenda-demo/servicos/2/profissionais/3/horarios";
+        for (String invalid : List.of("31/02/2032", "29/02/2031", "7/1/2030", "2030-01-07", "01/01/0000", "", "02/13/2030")) {
+            mvc.perform(get(request).param("dateBr", invalid))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(model().attribute("dateError", true))
+                    .andExpect(model().attribute("slots", List.of()));
+        }
+        mvc.perform(get(request).param("dateBr", "01/01/2030").param("date", "2030-01-02"))
+                .andExpect(status().isBadRequest());
+        assertThat(appointments.lastSlotsDate).isNull();
+    }
+
+    @Test
+    void phoneDisplayNeverChangesNormalizedIdentity() {
+        for (String raw : List.of("17988887777", "1734445555", "5517988887777", "(17) 98888-7777", "+55 17 98888-7777")) {
+            String display = PublicBookingController.formatPhoneDisplay(raw);
+            assertThat(br.com.agendafacilpro.util.PhoneNormalizer.normalize(display))
+                    .isEqualTo(br.com.agendafacilpro.util.PhoneNormalizer.normalize(raw));
+        }
+        assertThat(PublicBookingController.formatPhoneDisplay("17988887777")).isEqualTo("(17) 98888-7777");
+        assertThat(PublicBookingController.formatPhoneDisplay("1734445555")).isEqualTo("(17) 3444-5555");
+        assertThat(PublicBookingController.formatPhoneDisplay("5517988887777")).isEqualTo("+55 (17) 98888-7777");
+        assertThat(PublicBookingController.formatPhoneDisplay("123")).isEqualTo("123");
+    }
+
+    @Test
     void reviewStepDoesNotPersistAppointment() {
         PublicBookingForm form = bookingForm();
         String view = controller.review(

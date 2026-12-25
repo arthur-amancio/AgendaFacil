@@ -14,6 +14,8 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.List;
 
 @Controller
@@ -73,20 +75,48 @@ public class PublicBookingController {
         return "public/professionals";
     }
 
-    @GetMapping("/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios")
+    private static final DateTimeFormatter BR_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+
+    @GetMapping(value = "/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios", params = "!dateBr")
     String slots(@PathVariable String slug, @PathVariable Long serviceId, @PathVariable Long professionalId, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, Model model) {
+        return slotsModel(slug, serviceId, professionalId, date, false, null, model);
+    }
+
+    @GetMapping(value = "/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios", params = "dateBr")
+    String slotsBrazilian(@PathVariable String slug, @PathVariable Long serviceId, @PathVariable Long professionalId,
+                          @RequestParam String dateBr, @RequestParam(required = false) String date,
+                          Model model, HttpServletResponse response) {
+        LocalDate parsed = null;
+        if (date == null && dateBr.matches("[0-9]{2}/[0-9]{2}/[0-9]{4}")) {
+            try {
+                parsed = LocalDate.parse(dateBr, BR_DATE);
+                if (parsed.getYear() == 0) parsed = null;
+            } catch (DateTimeException ignored) {
+                // Invalid civil date; never show appointments for the wrong day.
+            }
+        }
+        if (parsed != null) return slotsModel(slug, serviceId, professionalId, parsed, false, null, model);
+        response.setStatus(HttpStatus.BAD_REQUEST.value());
+        String input = dateBr.matches("[0-9]{2}/[0-9]{2}/[0-9]{4}") ? dateBr : "";
+        return slotsModel(slug, serviceId, professionalId, null, true, input, model);
+    }
+
+    private String slotsModel(String slug, Long serviceId, Long professionalId, LocalDate date,
+                              boolean dateError, String input, Model model) {
         Establishment e = catalog.establishment(slug);
         LocalDate today = LocalDate.now(clock);
         LocalDate selected = date == null ? today : date;
-        List<AppointmentService.Slot> slots = appointments.slots(e.getId(), serviceId, professionalId, selected);
+        List<AppointmentService.Slot> slots = dateError ? List.of() : appointments.slots(e.getId(), serviceId, professionalId, selected);
         model.addAttribute("establishment", e);
         model.addAttribute("service", catalog.service(serviceId, e.getId()));
         model.addAttribute("professional", catalog.professionalForService(professionalId, serviceId, e.getId()));
         model.addAttribute("canChooseDifferentProfessional", catalog.professionalsForService(e.getId(), serviceId).size() > 1);
         model.addAttribute("todayDate", today);
         model.addAttribute("selectedDate", selected);
+        model.addAttribute("dateError", dateError);
+        model.addAttribute("dateInput", dateError ? input : BR_DATE.format(selected));
         model.addAttribute("slots", slots);
-        model.addAttribute("closedDay", slots.isEmpty());
+        model.addAttribute("closedDay", !dateError && slots.isEmpty());
         model.addAttribute("slotSuggestions", slotSuggestions(slots));
         model.addAttribute("settings", settings.forEstablishment(e));
         addFlow(model, 4);
@@ -163,7 +193,17 @@ public class PublicBookingController {
         model.addAttribute("selectedTime", time);
         model.addAttribute("customerName", customerName);
         model.addAttribute("customerPhone", customerPhone);
+        model.addAttribute("customerPhoneDisplay", formatPhoneDisplay(customerPhone));
         addFlow(model, 5);
+    }
+
+    // Presentation only: never change the posted value or broaden domain validation.
+    static String formatPhoneDisplay(String phone) {
+        if (phone == null || !phone.matches("[0-9]{10,11}|55[0-9]{11}")) return phone;
+        boolean countryCode = phone.length() == 13;
+        String national = countryCode ? phone.substring(2) : phone;
+        return (countryCode ? "+55 " : "") + "(" + national.substring(0, 2) + ") "
+                + national.substring(2, national.length() - 4) + "-" + national.substring(national.length() - 4);
     }
 
     private void addFlow(Model model, int currentStep) {

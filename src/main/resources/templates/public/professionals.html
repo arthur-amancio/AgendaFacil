@@ -11,14 +11,14 @@
   <nav class="booking-stepper" aria-label="Etapas do agendamento">
     <div class="stepper-mobile-summary">
       <div>
-        <span th:text="|Etapa ${currentStep} de 6|">Etapa 2 de 6</span>
+        <span>Seu agendamento</span>
         <strong th:text="${currentStepLabel}">Profissional</strong>
       </div>
       <span class="stepper-progress"><span th:style="|width: ${flowProgress}%|"></span></span>
     </div>
     <ol>
-      <li th:aria-current="${step.number == currentStep ? 'step' : null}" th:each="step : ${flowSteps}" th:classappend="${step.number < currentStep ? ' done' : (step.number == currentStep ? ' active' : '')}">
-        <span th:text="${step.number}">1</span><b th:text="${step.label}">Serviço</b>
+      <li th:aria-current="${step.number == currentStep ? 'step' : null}" th:aria-label="|${step.label}${step.number lt currentStep ? ', concluída' : ''}|" th:each="step : ${flowSteps}" th:classappend="${step.number < currentStep ? ' done' : (step.number == currentStep ? ' active' : '')}">
+        <span aria-hidden="true" th:text="${step.number < currentStep ? '✓' : (step.number == currentStep ? '●' : '○')}">○</span><b th:text="${step.label}">Serviço</b>
       </li>
     </ol>
   </nav>
@@ -42,7 +42,7 @@
     </aside>
 
     <section class="card booking-main-card" aria-labelledby="professionals-title">
-      <span class="eyebrow">Etapa 2 de 6</span>
+      <span class="eyebrow">Profissional</span>
       <h1 id="professionals-title">Quem você prefere para o atendimento?</h1>
       <p class="muted">Estes profissionais realizam <strong th:text="${service.name}">o serviço escolhido</strong>. Depois, você escolherá o dia e o horário.</p>
 

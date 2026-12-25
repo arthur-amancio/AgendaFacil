@@ -108,6 +108,7 @@ class PresentationTemplatesTest {
         model.addAttribute("activeServices", List.of(service));
         model.addAttribute("selectedDate", DATE);
         model.addAttribute("dateInput", "07/01/2030");
+        model.addAttribute("dateError", false);
         model.addAttribute("selectedTime", LocalTime.of(9, 0));
         model.addAttribute("todayDate", DATE);
         model.addAttribute("next7Date", DATE.plusDays(6));
@@ -187,10 +188,12 @@ class PresentationTemplatesTest {
             String stepper = html.substring(html.indexOf("<ol>"), html.indexOf("</ol>"));
             assertThat(Pattern.compile("<li\\b").matcher(stepper).results().count()).isEqualTo(6);
             assertThat(stepper).contains("aria-current=\"step\"");
+            assertThat(html).contains("Seu agendamento").doesNotContainPattern("Etapas? [0-9]");
             if (template.equals("public/slots")) {
-                assertThat(html).contains("Etapas 3 e 4 de 6", "Data e horário");
-            } else {
-                assertThat(html).contains("Etapa " + step + " de 6");
+                assertThat(html).contains("Data e horário");
+            }
+            if (template.equals("public/success")) {
+                assertThat(html).contains("Pedido enviado");
             }
             assertThat(Pattern.compile("class=\"\\s*done\\s*\"").matcher(stepper).results().count()).isEqualTo(step - 1);
         }
@@ -303,7 +306,7 @@ class PresentationTemplatesTest {
                 .contains("/agenda/agenda-demo/servicos/2/profissionais/3/horarios");
         assertThat(render("public/slots"))
                 .contains("/agenda/agenda-demo/servicos/2/profissionais/3/dados")
-                .contains("name=\"date\"");
+                .contains("name=\"dateBr\"", "DD/MM/AAAA", "date=2030-01-07");
 
         String data = render("public/data");
         assertThat(data)
@@ -338,7 +341,7 @@ class PresentationTemplatesTest {
         String html = render("public/slots");
 
         assertThat(html)
-                .contains("Etapas 3 e 4 de 6", "role=\"list\"", "aria-disabled=\"true\"",
+                .contains("Data e horário", "role=\"list\"", "aria-disabled=\"true\"",
                         "Indisponível no momento", "Não disponível", "Escolher horário")
                 .contains("aria-current=\"step\"");
     }

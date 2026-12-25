@@ -13,14 +13,14 @@
   <nav class="booking-stepper" aria-label="Etapas do agendamento">
     <div class="stepper-mobile-summary">
       <div>
-        <span>Etapas 3 e 4 de 6</span>
+        <span>Seu agendamento</span>
         <strong>Data e horário</strong>
       </div>
       <span class="stepper-progress"><span th:style="|width: ${flowProgress}%|"></span></span>
     </div>
     <ol>
-      <li th:aria-current="${step.number == currentStep ? 'step' : null}" th:each="step : ${flowSteps}" th:classappend="${step.number < currentStep ? ' done' : (step.number == currentStep ? ' active' : '')}">
-        <span th:text="${step.number}">1</span><b th:text="${step.label}">Serviço</b>
+      <li th:aria-current="${step.number == currentStep ? 'step' : null}" th:aria-label="|${step.label}${step.number lt currentStep ? ', concluída' : ''}|" th:each="step : ${flowSteps}" th:classappend="${step.number < currentStep ? ' done' : (step.number == currentStep ? ' active' : '')}">
+        <span aria-hidden="true" th:text="${step.number < currentStep ? '✓' : (step.number == currentStep ? '●' : '○')}">○</span><b th:text="${step.label}">Serviço</b>
       </li>
     </ol>
   </nav>
@@ -39,13 +39,13 @@
         <div class="summary-item"><dt>Duração</dt><dd th:text="|${service.durationMinutes} min|">Ainda não escolhido</dd></div>
         <div class="summary-item" th:if="${settings.showPricesOnPublicPage and service.price != null}"><dt>Valor</dt><dd th:text="|R$ ${#numbers.formatDecimal(service.price, 1, 'POINT', 2, 'COMMA')}|">Ainda não escolhido</dd></div>
         <div class="summary-item summary-item-wide"><dt>Profissional</dt><dd th:text="${professional.name}">Ainda não escolhido</dd></div>
-        <div class="summary-item summary-item-priority"><dt>Data</dt><dd class="summary-important" th:text="${#temporals.format(selectedDate,'dd/MM/yyyy')}">Ainda não escolhido</dd></div>
+        <div class="summary-item summary-item-priority"><dt>Data</dt><dd class="summary-important" th:text="${dateError ? 'Ainda não escolhida' : #temporals.format(selectedDate,'dd/MM/yyyy')}">Ainda não escolhido</dd></div>
         <div class="summary-item summary-item-priority"><dt>Horário</dt><dd class="summary-empty">Ainda não escolhido</dd></div>
       </dl>
     </aside>
 
     <section class="card booking-main-card" aria-labelledby="slots-title">
-      <span class="eyebrow">Etapas 3 e 4 de 6</span>
+      <span class="eyebrow">Data e horário</span>
       <h1 id="slots-title">Escolha o dia e o horário</h1>
       <p class="muted">Escolha a data e o horário.<span th:unless="${canChooseDifferentProfessional}"> Profissional único selecionado automaticamente.</span></p>
       <div class="slot-context">
@@ -56,10 +56,10 @@
       <section class="date-picker-panel" aria-labelledby="date-picker-title"
                th:with="weekdays=${ {'segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado','domingo'} }, shortDays=${ {'Seg','Ter','Qua','Qui','Sex','Sáb','Dom'} }">
         <div class="date-picker-copy">
-          <span class="step-number" aria-hidden="true">3</span>
+          
           <div>
             <h2 id="date-picker-title" tabindex="-1">Data do atendimento</h2>
-            <p>Selecionada: <strong th:text="|${weekdays[selectedDate.dayOfWeek.value - 1]}, ${#temporals.format(selectedDate,'dd/MM/yyyy')}|">segunda-feira, 24/06/2026</strong></p>
+            <p th:unless="${dateError}">Selecionada: <strong th:text="|${weekdays[selectedDate.dayOfWeek.value - 1]}, ${#temporals.format(selectedDate,'dd/MM/yyyy')}|">segunda-feira, 24/06/2026</strong></p>
           </div>
         </div>
 
@@ -67,14 +67,14 @@
           <ul>
             <li th:each="offset : ${#numbers.sequence(0,6)}" th:with="day=${todayDate.plusDays(offset)}">
               <a class="quick-date"
-                 th:classappend="${(day == selectedDate ? ' is-selected' : '') + (day == todayDate ? ' is-today' : '')}"
-                 th:aria-current="${day == selectedDate ? 'date' : null}"
+                 th:classappend="${(not dateError and day == selectedDate ? ' is-selected' : '') + (day == todayDate ? ' is-today' : '')}"
+                 th:aria-current="${not dateError and day == selectedDate ? 'date' : null}"
                  th:attr="data-quick-date=${day}"
                  th:href="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id},date=${day})} + '#horarios-disponiveis'"
-                 th:aria-label="|${weekdays[day.dayOfWeek.value - 1]}, ${#temporals.format(day,'dd/MM/yyyy')}${day == todayDate ? ', hoje' : ''}${day == selectedDate ? ', selecionada' : ''}|">
+                 th:aria-label="|${weekdays[day.dayOfWeek.value - 1]}, ${#temporals.format(day,'dd/MM/yyyy')}${day == todayDate ? ', hoje' : ''}${not dateError and day == selectedDate ? ', selecionada' : ''}|">
                 <span th:text="${shortDays[day.dayOfWeek.value - 1]}">Seg</span>
                 <strong th:text="${#temporals.format(day,'dd/MM')}">24/06</strong>
-                <small th:if="${day == todayDate or day == selectedDate}" th:text="${day == todayDate ? (day == selectedDate ? 'Hoje ✓' : 'Hoje') : 'Escolhida'}">Hoje</small>
+                <small th:if="${day == todayDate or not dateError and day == selectedDate}" th:text="${day == todayDate ? (not dateError and day == selectedDate ? 'Hoje ✓' : 'Hoje') : 'Escolhida'}">Hoje</small>
               </a>
             </li>
           </ul>
@@ -82,8 +82,8 @@
 
         <form method="get" class="date-line" th:action="@{/agenda/{slug}/servicos/{serviceId}/profissionais/{professionalId}/horarios(slug=${establishment.slug},serviceId=${service.id},professionalId=${professional.id})} + '#horarios-disponiveis'">
           <label for="booking-date">Outra data
-            <input id="booking-date" type="date" name="date" th:value="${selectedDate}" required aria-describedby="booking-date-format">
-            <small id="booking-date-format">O formato deste campo segue o aparelho.</small>
+            <input id="booking-date" type="text" name="dateBr" th:value="${dateInput}" placeholder="DD/MM/AAAA" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" autocomplete="off" inputmode="text" required aria-describedby="booking-date-format" th:aria-invalid="${dateError ? 'true' : null}">
+            <small id="booking-date-format">Digite dia, mês e ano (DD/MM/AAAA).</small>
           </label>
           <button class="btn secondary" type="submit">Ver horários desta data</button>
         </form>
@@ -91,10 +91,10 @@
 
       <div class="slots-heading">
         <div>
-          <span class="step-number" aria-hidden="true">4</span>
+          
           <div>
             <h2 id="horarios-disponiveis" tabindex="-1">Horários</h2>
-            <p th:text="|Disponibilidade para ${#temporals.format(selectedDate,'dd/MM/yyyy')}|">Disponibilidade para 24/06/2026</p>
+            <p th:unless="${dateError}" th:text="|Disponibilidade para ${#temporals.format(selectedDate,'dd/MM/yyyy')}|">Disponibilidade para 24/06/2026</p>
             <a class="change-date" href="#date-picker-title">Trocar data</a>
           </div>
         </div>
@@ -103,12 +103,16 @@
               th:text="|${count} ${count == 1 ? 'horário disponível' : 'horários disponíveis'}|">5 horários disponíveis</span>
       </div>
 
+      <div class="empty-state public-empty-state" th:if="${dateError}" role="alert">
+        <strong>Data inválida</strong>
+        <span>Informe uma data válida no formato DD/MM/AAAA ou escolha um dos dias acima.</span>
+      </div>
       <div class="empty-state public-empty-state" th:if="${closedDay}" role="status">
         <strong>Sem atendimento nesta data</strong>
         <span>O estabelecimento está fechado ou não possui horários configurados para este dia. Escolha outra data acima.</span>
       </div>
 
-      <div class="empty-state public-empty-state" th:if="${not closedDay and #lists.isEmpty(slots.?[available])}" role="status">
+      <div class="empty-state public-empty-state" th:if="${not dateError and not closedDay and #lists.isEmpty(slots.?[available])}" role="status">
         <strong>Nenhum horário livre nesta data</strong>
         <span>Escolha outro dia para consultar a agenda.</span>
       </div>
