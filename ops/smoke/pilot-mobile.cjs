@@ -76,9 +76,11 @@ async function reviewNonce(page) {
     const field = page.locator('form[action$="/confirmar"] input[type=hidden][name=reviewNonce]');
     assert.equal(await field.count(), 1, 'Review must include one server-issued nonce');
     const value = await field.inputValue();
-    assert.match(value, /^[0-9a-f]{64}$/);
+    assert.ok(/^[0-9a-f]{64}$/.test(value), 'Review nonce must be 64 hex characters');
     assert.ok(!page.url().includes(value), 'Nonce must not appear in URL');
-    assert.ok((await page.locator('form[action$="/confirmar"] input[name=_csrf]').inputValue()).length > 0);
+    const csrfFields = await page.locator('form[action$="/confirmar"] input[name=_csrf]').evaluateAll(fields => fields.map(field => field.value));
+    assert.ok(csrfFields.length > 0 && csrfFields.every(value => value.length > 0 && value === csrfFields[0]),
+        'Explicit and framework-injected CSRF fields must carry the same nonempty token');
     return value;
 }
 
@@ -341,7 +343,7 @@ async function run() {
         assert.equal(await publicNoJs.locator('#customer-phone').inputValue(), contact);
         assert.equal(await publicNoJs.locator('input[name=reviewNonce]').count(), 0);
         await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
-        assert.notEqual(await reviewNonce(publicNoJs), nonceNoJs);
+        assert.ok(await reviewNonce(publicNoJs) !== nonceNoJs, 'Re-review issues a different nonce without JS');
         await clickNav(publicNoJs, publicNoJs.getByRole('button', { name: 'Voltar e corrigir' }), /\/editar$/);
         await clickNav(publicNoJs, publicNoJs.getByRole('link', { name: /Trocar horário/ }), dayUrl(chosenDate));
         // Keep this read-only context for the occupied-day disclosure check below.
@@ -469,7 +471,7 @@ async function run() {
         await clickNav(page, page.getByRole('button', { name: 'Revisar agendamento' }), /\/revisar$/);
         assert.ok((await page.locator('main').innerText()).includes(publicName));
         const finalReviewNonce = await reviewNonce(page);
-        assert.notEqual(finalReviewNonce, initialReviewNonce);
+        assert.ok(finalReviewNonce !== initialReviewNonce, 'Editing requires a new reviewed nonce');
         await clickNav(page, page.getByRole('button', { name: 'Confirmar agendamento' }), /\/sucesso\//);
         assert.equal(await page.locator('.stepper-mobile-summary strong').innerText(), 'Pedido enviado');
         const receiptUrl = page.url();
