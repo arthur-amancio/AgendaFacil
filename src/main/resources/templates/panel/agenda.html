@@ -21,8 +21,8 @@
       </div>
 
       <div class="header-actions">
-        <a class="btn primary" th:href="@{/panel/appointments/new(date=${weekStart})}">Novo agendamento</a>
-        <a class="btn secondary" th:href="@{/panel/copy-slots(date=${weekStart})}">Copiar horários</a>
+        <a class="btn primary" th:href="@{/panel/appointments/new(date=${selectedDate})}">Novo agendamento</a>
+        <a class="btn secondary" th:href="@{/panel/copy-slots(date=${selectedDate})}">Copiar horários</a>
         <a class="btn secondary" th:href="@{/panel/time-blocks(date=${weekStart},novo=true)}">Bloquear horário</a>
       </div>
     </header>
@@ -33,22 +33,22 @@
       <div class="calendar-toolbar">
         <div><span class="eyebrow">Agenda do estabelecimento</span><h2 id="week-heading" th:text="|Semana de ${#temporals.format(weekStart, 'dd/MM')} a ${#temporals.format(next7Date, 'dd/MM')}|">Semana</h2></div>
         <nav class="calendar-navigation" aria-label="Navegação semanal">
-          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${todayDate},professionalId=${filter.professionalId},status=${filter.status})}">Hoje</a>
-          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${previousWeekStart},professionalId=${filter.professionalId},status=${filter.status})}" aria-label="Semana anterior">‹ <span>Anterior</span></a>
-          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${nextWeekStart},professionalId=${filter.professionalId},status=${filter.status})}" aria-label="Próxima semana"><span>Próxima</span> ›</a>
+          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${todayDate},selectedDate=${todayDate})}">Hoje</a>
+          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${previousWeekStart},selectedDate=${selectedDate.minusWeeks(1)})}" aria-label="Semana anterior">‹ <span>Anterior</span></a>
+          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${nextWeekStart},selectedDate=${selectedDate.plusWeeks(1)})}" aria-label="Próxima semana"><span>Próxima</span> ›</a>
         </nav>
       </div>
       <p class="calendar-note">Mostrando atendimentos confirmados e pendentes. Toque em um dia para abrir a agenda diária.</p>
       <div class="calendar-days" role="list" aria-label="Dias da semana">
-        <a class="calendar-day" role="listitem" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == weekStart ? ' is-selected' : '')}" th:href="@{/panel/agenda(startDate=${day.date},professionalId=${filter.professionalId},status=${filter.status})}" th:aria-current="${day.date == weekStart ? 'date' : null}">
+        <a class="calendar-day" role="listitem" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == selectedDate ? ' is-selected' : '')}" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${weekStart},selectedDate=${day.date})}" th:aria-current="${day.date == selectedDate ? 'date' : null}">
           <span th:text="${day.label}">Seg</span><strong th:text="${#temporals.format(day.date, 'dd/MM')}">01/01</strong><small><span th:text="${#lists.size(day.appointments)}">0</span> atendimentos</small>
         </a>
       </div>
       <div class="calendar-week" aria-label="Agenda semanal">
-        <article class="calendar-column" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == weekStart ? ' is-selected' : '')}">
+        <article class="calendar-column" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == selectedDate ? ' is-selected' : '')}">
           <header class="calendar-column-head">
             <a th:href="@{/panel(date=${day.date})}" th:aria-current="${day.date == todayDate ? 'date' : null}"><span th:text="${day.label}">Seg</span><strong th:text="${#temporals.format(day.date, 'dd/MM')}">01/01</strong></a>
-            <a class="calendar-day-action" th:href="@{/panel/appointments/new(date=${day.date})}" th:aria-label="|Novo agendamento em ${#temporals.format(day.date, 'dd/MM')}|">+</a>
+            <a class="calendar-day-action" th:href="@{/panel(date=${day.date})}" th:aria-label="|Abrir agenda de ${#temporals.format(day.date, 'dd/MM')}|">+</a>
           </header>
           <div class="calendar-events" th:if="${not #lists.isEmpty(day.appointments)}">
             <a class="calendar-event" th:each="appt : ${day.appointments}" th:classappend="${@view.badgeClass(appt.status)}" th:href="@{/panel/appointments/{id}(id=${appt.id},date=${day.date})}">
@@ -105,8 +105,8 @@
 
         <div class="filter-actions">
           <button class="btn primary" type="submit">Filtrar</button>
-          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${todayDate},endDate=${todayDate})}">Hoje</a>
-          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${todayDate},endDate=${next7Date})}">Próximos 7 dias</a>
+          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${todayDate},endDate=${todayDate},calendarStart=${todayDate},selectedDate=${todayDate})}">Hoje</a>
+          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${todayDate},endDate=${next7Date},calendarStart=${todayDate},selectedDate=${todayDate})}">Próximos 7 dias</a>
         </div>
       </form>
 
