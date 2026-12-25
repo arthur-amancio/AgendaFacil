@@ -34,14 +34,14 @@
         <div><span class="eyebrow">Agenda do estabelecimento</span><h2 id="week-heading" th:text="|Semana de ${#temporals.format(weekStart, 'dd/MM')} a ${#temporals.format(next7Date, 'dd/MM')}|">Semana</h2></div>
         <nav class="calendar-navigation" aria-label="Navegação semanal">
           <a class="btn secondary" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${todayDate},selectedDate=${todayDate})}">Hoje</a>
-          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${previousWeekStart},selectedDate=${selectedDate.minusWeeks(1)})}" aria-label="Semana anterior">‹ <span>Anterior</span></a>
-          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${nextWeekStart},selectedDate=${selectedDate.plusWeeks(1)})}" aria-label="Próxima semana"><span>Próxima</span> ›</a>
+          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${previousWeekStart},selectedDate=${selectedDate.minusWeeks(1)})}" aria-label="Semana anterior">‹ <span>Semana</span></a>
+          <a class="btn secondary" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${nextWeekStart},selectedDate=${selectedDate.plusWeeks(1)})}" aria-label="Próxima semana"><span>Semana</span> ›</a>
         </nav>
       </div>
-      <p class="calendar-note">Mostrando atendimentos confirmados e pendentes. Toque em um dia para abrir a agenda diária.</p>
+      <p class="calendar-note">Mostrando atendimentos confirmados e pendentes. Selecione um dia para ver seus horários.</p>
       <div class="calendar-days" role="list" aria-label="Dias da semana">
-        <a class="calendar-day" role="listitem" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == selectedDate ? ' is-selected' : '')}" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${weekStart},selectedDate=${day.date})}" th:aria-current="${day.date == selectedDate ? 'date' : null}">
-          <span th:text="${day.label}">Seg</span><strong th:text="${#temporals.format(day.date, 'dd/MM')}">01/01</strong><small><span th:text="${#lists.size(day.appointments)}">0</span> atendimentos</small>
+        <a class="calendar-day" role="listitem" th:each="day : ${dashboard.week}" th:classappend="${(day.date == todayDate ? ' is-today' : '') + (day.date == selectedDate ? ' is-selected' : '')}" th:href="@{/panel/agenda(startDate=${filter.startDate},endDate=${filter.endDate},professionalId=${filter.professionalId},status=${filter.status},calendarStart=${weekStart},selectedDate=${day.date})}" th:aria-current="${day.date == selectedDate ? 'date' : null}" th:aria-label="|${day.label}, ${#temporals.format(day.date, 'dd/MM')}, ${#lists.size(day.appointments)} atendimentos|">
+          <span th:text="${day.label}">Seg</span><strong th:text="${#temporals.format(day.date, 'dd')}">01</strong><small aria-hidden="true"><span th:text="${#lists.size(day.appointments)}">0</span></small>
         </a>
       </div>
       <div class="calendar-week" aria-label="Agenda semanal">
@@ -51,7 +51,7 @@
             <a class="calendar-day-action" th:href="@{/panel(date=${day.date})}" th:aria-label="|Abrir agenda de ${#temporals.format(day.date, 'dd/MM')}|">+</a>
           </header>
           <div class="calendar-events" th:if="${not #lists.isEmpty(day.appointments)}">
-            <a class="calendar-event" th:each="appt : ${day.appointments}" th:classappend="${@view.badgeClass(appt.status)}" th:href="@{/panel/appointments/{id}(id=${appt.id},date=${day.date})}">
+            <a class="calendar-event" th:each="appt : ${day.appointments}" th:classappend="${appt.status.name() == 'PENDING_APPROVAL' ? ' is-pending' : ' is-confirmed'}" th:href="@{/panel/appointments/{id}(id=${appt.id},date=${day.date})}">
               <time th:datetime="${appt.startAt}"><strong th:text="${#temporals.format(appt.startAt, 'HH:mm')}">09:00</strong><span th:text="|até ${#temporals.format(appt.endAt, 'HH:mm')}|">até 10:00</span></time>
               <strong class="calendar-event-name" th:text="${appt.displayAttendeeName}">Pessoa atendida</strong>
               <small th:text="${appt.serviceItem.name}">Serviço</small>
@@ -63,7 +63,9 @@
       </div>
     </section>
 
-    <section class="admin-card">
+    <section class="admin-card calendar-filter-card">
+      <details class="calendar-filter-details">
+      <summary>Filtros e lista detalhada</summary>
       <div class="section-title">
         <div>
           <span class="eyebrow">Filtros</span>
@@ -142,6 +144,7 @@
       <div class="empty-state" th:if="${#lists.isEmpty(dashboard.agenda)}">
         Nenhum agendamento encontrado para os filtros escolhidos.
       </div>
+      </details>
     </section>
   </main>
 </body>
