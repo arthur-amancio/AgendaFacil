@@ -34,6 +34,7 @@
  .calendar-day strong { color:var(--text); font-size:.8rem; }
  .calendar-day small { font-size:.58rem; }
  .calendar-day.is-today { border-color:var(--primary); background:var(--primary-soft); }
+ .calendar-day.is-selected { box-shadow:inset 0 0 0 2px var(--primary); color:var(--primary-dark); }
  .calendar-day[aria-current="date"] { box-shadow:inset 0 0 0 2px var(--primary); color:var(--primary-dark); }
  .calendar-column-head { padding:.75rem; }
  .calendar-events { padding:.75rem; }
